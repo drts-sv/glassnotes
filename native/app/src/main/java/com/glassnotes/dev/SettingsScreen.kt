@@ -151,6 +151,12 @@ fun SettingsScreen(
             android.util.Log.i("GlasNotesDev", "доступ к контактам: %s".format(if (ok) "разрешён" else "отклонён"))
         }
 
+    // Общая папка Download/GigaAM: модель одна на GlasNote и CallScribe.
+    var sharedReady by remember { mutableStateOf(runCatching { ModelManager(context).sharedReady() }.getOrDefault(false)) }
+    var sharing by remember { mutableStateOf(false) }
+    var sharePercent by remember { mutableIntStateOf(0) }
+    val shareScope = androidx.compose.runtime.rememberCoroutineScope()
+
     var reviewOn by remember { mutableStateOf(AppSettings.flag(store, AppSettings.REVIEW_ENABLED, true)) }
     var reviewTime by remember { mutableStateOf(store.getKv(Reminders.REVIEW_TIME_KEY) ?: Reminders.DEFAULT_REVIEW_TIME) }
 
@@ -364,8 +370,10 @@ fun SettingsScreen(
                             Spacer(Modifier.size(4.dp))
                             Text(
                                 text = when {
+                                    sharing -> "кладу в общую папку · %d %%".format(sharePercent)
                                     !installed -> "не установлена · нужно %d МБ".format(fullMb)
-                                    manualDir != null -> "из общей папки · качать не нужно"
+                                    manualDir != null -> "из выбранной папки · качать не нужно"
+                                    sharedReady -> "лежит в общей папке · качать не нужно"
                                     else -> "установлена · %d МБ".format(sizeMb)
                                 },
                                 color = Design.textSecondary.copy(alpha = 0.8f),
@@ -452,14 +460,66 @@ fun SettingsScreen(
                                 AppSettings.setFlag(store, "model_wifi_only", wifiOnly)
                             }
                         }
-                        Tile(
-                            if (manualDir != null) "📂 Другая папка с моделью" else "📂 Взять модель из общей папки",
-                            manualDir != null,
-                            accent,
-                            Modifier.fillMaxWidth(),
-                        ) { modelFolderLauncher.launch(null) }
+                        if (sharing) {
+                            Spacer(Modifier.size(6.dp))
+                            Text(
+                                text = "копирую модель в Загрузки/GigaAM · ${sharePercent} %",
+                                color = accent,
+                                fontSize = 12.5.sp,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Tile(
+                                when {
+                                    sharing -> "Копирую…"
+                                    sharedReady -> "🗂 Общая папка"
+                                    else -> "🗂 Сделать общей"
+                                },
+                                sharedReady,
+                                accent,
+                                Modifier.weight(1f),
+                            ) {
+                                if (sharing) return@Tile
+                                Haptics.tick(view)
+                                val manager0 = ModelManager(context)
+                                if (manager0.needsStorageAccess()) {
+                                    // Без «Все файлы» CallScribe нашу копию в Загрузках не увидит.
+                                    runCatching { context.startActivity(manager0.storageAccessIntent()) }
+                                    Ui.toast(context, "Включите «Все файлы» и нажмите ещё раз")
+                                    return@Tile
+                                }
+                                sharing = true
+                                sharePercent = 0
+                                shareScope.launch {
+                                    val manager = ModelManager(context)
+                                    val ok =
+                                        runCatching {
+                                            manager.makeShared { percent -> sharePercent = percent }
+                                        }.getOrDefault(false)
+                                    sharedReady = manager.sharedReady()
+                                    model = manager.isInstalled() to runCatching { manager.modelFile.length() / (1024 * 1024) }.getOrDefault(0L)
+                                    manualDir = manager.manualDirName()
+                                    sharing = false
+                                    downloadError =
+                                        if (sharedReady) {
+                                            null
+                                        } else if (ok) {
+                                            null
+                                        } else {
+                                            "Сначала нужна модель в приложении и хотя бы один раз — интернет."
+                                        }
+                                    Ui.toast(context, if (sharedReady) "Модель в общей папке Загрузки/GigaAM" else "Не получилось")
+                                }
+                            }
+                            Tile(
+                                if (manualDir != null) "📂 Другая папка" else "📂 Из папки",
+                                manualDir != null,
+                                accent,
+                                Modifier.weight(1f),
+                            ) { modelFolderLauncher.launch(null) }
+                        }
                         Text(
-                            text = "CallScribe и GlasNote держат одну копию модели в общей папке: выберите её один раз в обоих приложениях — скачивать дважды не нужно.",
+                            text = "«Сделать общей» кладёт файлы в Загрузки/GigaAM без диалогов: CallScribe найдёт их там сам и не станет качать второй раз. Своя копия при этом убирается — на телефоне остаётся одна модель.",
                             color = Design.textSecondary.copy(alpha = 0.6f),
                             fontSize = 11.5.sp,
                             lineHeight = 15.sp,

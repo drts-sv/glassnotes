@@ -1,6 +1,7 @@
 package ru.gigapisar.model
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.ParcelFileDescriptor
@@ -98,6 +99,10 @@ class ModelManager(
             try {
                 if (manualTree() != null) {
                     manualInstalled()
+                } else if (SharedModel.isComplete(context)) {
+                    // Общая папка (Download/GigaAM) — приоритетнее приватной: это одна копия на все
+                    // приложения, второй раз 242 МБ не нужны.
+                    true
                 } else {
                     readyFile.exists() &&
                         modelFile.exists() &&
@@ -124,6 +129,13 @@ class ModelManager(
      * Файлы прежнего движка (v3). После перехода на v4 они не нужны, а это 225 МБ на телефоне:
      * без чистки обновление «съело» бы два движка сразу.
      */
+    /** Стереть приватную копию: модель уже живёт в общей папке, вторая копия — лишние 242 МБ. */
+    private fun removePrivateCopies() {
+        listOf(modelFile, preprocessorFile, tokensFile).forEach { runCatching { it.delete() } }
+        readyFile.delete()
+        isInstalledCached = null
+    }
+
     private fun removeLegacy() {
         listOf(
             "v3_e2e_ctc.int8.onnx",
@@ -172,7 +184,59 @@ class ModelManager(
 
     /** Где лежит модель — для экрана настроек. */
     fun locationText(): String =
-        manualDirName()?.let { "общая папка «$it»" } ?: modelDirectory.absolutePath
+        when {
+            manualDirName() != null -> "общая папка «${manualDirName()}»"
+            sharedReady() -> SharedModel.FOLDER_HUMAN
+            else -> modelDirectory.absolutePath
+        }
+
+    /** Готова ли модель в общей папке Download/GigaAM. */
+    fun sharedReady(): Boolean = SharedModel.isComplete(context)
+
+    /** Общей папке нужен режим «Все файлы»: без него вторая сторона чужие файлы не увидит. */
+    fun needsStorageAccess(): Boolean = !SharedModel.canUseDirect()
+
+    /** Экран настроек, где включается «Все файлы» для этого приложения. */
+    fun storageAccessIntent(): Intent = SharedModel.accessIntent(context)
+
+    /**
+     * Автоматическое «создать общую папку»: складывает уже скачанные файлы в Download/GigaAM
+     * и убирает приватную копию — иначе на телефоне лежали бы две модели по 242 МБ.
+     * Если своей копии нет, а общая уже есть — ничего не делает.
+     */
+    suspend fun makeShared(onProgress: (Int) -> Unit = {}): Boolean =
+        withContext(Dispatchers.IO) {
+            if (sharedReady()) {
+                // Общая папка уже полная (её сделало второе приложение) — убираем своё лишнее:
+                // старый v3 (225 МБ) и приватную копию v4, если она уже скачана второй раз.
+                removeLegacy()
+                removePrivateCopies()
+                return@withContext true
+            }
+            val haveLocal =
+                modelFile.exists() &&
+                    preprocessorFile.exists() &&
+                    tokensFile.exists() &&
+                    modelFile.length() == ModelConfig.EXPECTED_MODEL_SIZE
+            if (!haveLocal) return@withContext false
+            val copied =
+                SharedModel.copyAll(context, modelDirectory) { percent, _ -> onProgress(percent) }
+            if (copied < 3 || !sharedReady()) return@withContext false
+            // Проверка «читается оттуда» уже прошла в sharedReady(); теперь можно убрать копию.
+            removePrivateCopies()
+            onProgress(100)
+            Log.i(TAG, "модель выложена в общую папку: ${SharedModel.FOLDER_HUMAN} (приватная копия убрана)")
+            true
+        }
+
+    /** Отвязаться от общей папки: удалить файлы оттуда (останется только своя копия, если была). */
+    suspend fun dropShared(): Int =
+        withContext(Dispatchers.IO) {
+            val removed = SharedModel.removeAll(context)
+            isInstalledCached = null
+            Log.i(TAG, "общая папка очищена: файлов удалено $removed")
+            removed
+        }
 
     private fun manualInstalled(): Boolean {
         val model = manualFile(Kind.MODEL) ?: return false
@@ -317,6 +381,8 @@ class ModelManager(
     ): T {
         val manual = manualFile(kind)
         if (manual == null) {
+            val shared = SharedModel.withPath(context, sharedName(kind)) { path -> block(path) }
+            if (shared != null) return shared
             val local = if (kind == Kind.MODEL) modelFile else preprocessorFile
             return block(local.absolutePath)
         }
@@ -334,7 +400,12 @@ class ModelManager(
 
     fun tokensLines(): List<String> {
         val manual = manualFile(Kind.TOKENS)
-        if (manual == null) return tokensFile.readLines(Charsets.UTF_8)
+        if (manual == null) {
+            if (SharedModel.isComplete(context)) {
+                return SharedModel.readLines(context, ModelConfig.TOKENS_FILE_NAME)
+            }
+            return tokensFile.readLines(Charsets.UTF_8)
+        }
         return context.contentResolver
             .openInputStream(manual)
             ?.bufferedReader(Charsets.UTF_8)
@@ -345,9 +416,16 @@ class ModelManager(
     /** Сколько занимает модель на диске: своя папка или ничего (общая посчитана системой). */
     fun installedBytes(): Long =
         when {
-            manualTree() != null -> 0L
+            manualTree() != null || sharedReady() -> 0L
             isInstalled() -> modelFile.length() + preprocessorFile.length() + tokensFile.length()
             else -> 0L
+        }
+
+    private fun sharedName(kind: Kind): String =
+        when (kind) {
+            Kind.MODEL -> ModelConfig.MODEL_FILE_NAME
+            Kind.PREPROCESSOR -> ModelConfig.PREPROCESSOR_FILE_NAME
+            Kind.TOKENS -> ModelConfig.TOKENS_FILE_NAME
         }
 
     private enum class Kind { MODEL, PREPROCESSOR, TOKENS }
@@ -355,6 +433,8 @@ class ModelManager(
     suspend fun download(onProgress: suspend (Int) -> Unit) {
         withContext(Dispatchers.IO) {
             isInstalledCached = null
+            // Общая папка уже полная — скачивать нечего (владелец: «чтобы не качать лишнее»).
+            if (SharedModel.isComplete(context)) return@withContext
             modelDirectory.mkdirs()
             removeLegacy()
 

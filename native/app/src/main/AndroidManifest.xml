@@ -10,6 +10,8 @@
 
     <!-- Сеть нужна только для докачки модели распознавания (GitHub/HuggingFace).
          Без INTERNET запрос в ModelManager падал — нашёл аудит #105. -->
+    <!-- Общая папка с моделью (Загрузки/GigaAM): без «Все файлы» второе приложение чужие файлы не видит. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- На время скачивания модели: без wake lock экран гаснет и загрузка рвётся. -->

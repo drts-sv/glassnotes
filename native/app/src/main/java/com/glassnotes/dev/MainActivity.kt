@@ -207,6 +207,28 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // --ez model_share true — выложить модель в общую папку Download/GigaAM без пальца;
+        // --ez model_state true — напечатать, откуда берётся модель (installed/shared/location).
+        if (intent?.getBooleanExtra("model_share", false) == true) {
+            thread(name = "ModelShare") {
+                val manager = ModelManager(applicationContext)
+                val ok = runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        manager.makeShared { percent -> Log.i(TAG, "model share $percent%") }
+                    }
+                }.getOrDefault(false)
+                Log.i(TAG, "model share done ok=$ok shared=${manager.sharedReady()} location=${manager.locationText()}")
+            }
+        }
+        if (intent?.getBooleanExtra("model_state", false) == true) {
+            val manager = ModelManager(applicationContext)
+            Log.i(
+                TAG,
+                "model state installed=${manager.isInstalled()} shared=${manager.sharedReady()} " +
+                    "manual=${manager.manualDirName()} location=${manager.locationText()}",
+            )
+        }
+
         intent?.getStringExtra("asr_file")?.let { name -> thread(name = "AsrFile") { recognizeWhole(name) } }
         intent?.getStringExtra("asr_replay")?.let { name -> thread(name = "AsrReplay") { replayThroughLive(name) } }
 
