@@ -518,6 +518,22 @@ fun SettingsScreen(
                                 Modifier.weight(1f),
                             ) { modelFolderLauncher.launch(null) }
                         }
+                        Tile(
+                            "🧹 Убрать лишние копии",
+                            false,
+                            accent,
+                            Modifier.fillMaxWidth(),
+                        ) {
+                            Haptics.tick(view)
+                            shareScope.launch {
+                                val manager = ModelManager(context)
+                                val result = runCatching { manager.pruneCopies() }.getOrNull()
+                                sharedReady = manager.sharedReady()
+                                model = manager.isInstalled() to runCatching { manager.modelFile.length() / (1024 * 1024) }.getOrDefault(0L)
+                                manualDir = manager.manualDirName()
+                                Ui.toast(context, result?.message ?: "Не получилось")
+                            }
+                        }
                         Text(
                             text = "«Сделать общей» кладёт файлы в Загрузки/GigaAM без диалогов: CallScribe найдёт их там сам и не станет качать второй раз. Своя копия при этом убирается — на телефоне остаётся одна модель.",
                             color = Design.textSecondary.copy(alpha = 0.6f),

@@ -28,7 +28,10 @@ import java.io.IOException
  * Путь в файловом менеджере владельца — «Загрузки/GigaAM».
  */
 object SharedModel {
-    const val FOLDER_HUMAN = "Загрузки/GigaAM"
+    /** Имя папки внутри Загрузок: и для прямого пути, и для MediaStore. */
+    const val FOLDER_NAME = "GigaAM"
+
+    const val FOLDER_HUMAN = "Загрузки/$FOLDER_NAME"
 
     /** RELATIVE_PATH для MediaStore (запасной путь). */
     private const val FOLDER_MEDIA = "Download/GigaAM/"
@@ -47,7 +50,7 @@ object SharedModel {
     fun sharedDir(): File =
         File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "GigaAM",
+            FOLDER_NAME,
         )
 
     /** На Android 11+ прямой доступ к Загрузкам даёт только режим «Все файлы». */
@@ -174,6 +177,30 @@ object SharedModel {
             return copied
         }
         return mediaCopyAll(context, sourceDir, onProgress)
+    }
+
+    /**
+     * Убрать из общей папки всё, что не является нашей моделью: `.part`/`.alt` от оборванных
+     * копий и дубли вида «v4_e2e_ctc (1).int8.onnx», которые MediaStore плодит при повторной
+     * вставке. Возвращает число удалённых файлов. Вызывать только когда модель в общей папке
+     * полная (иначе можно остаться без неё).
+     */
+    fun removeWaste(context: Context): Int {
+        val dir = directDir() ?: return 0
+        val keep = fileNames.toSet()
+        var removed = 0
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile || file.name in keep) return@forEach
+            val looksLikeModel =
+                file.name.endsWith(".part") ||
+                    file.name.endsWith(".alt") ||
+                    file.name.contains("e2e_ctc", ignoreCase = true) ||
+                    file.name.contains("preprocessor", ignoreCase = true) ||
+                    file.name.endsWith(".onnx") ||
+                    file.name.contains("tokens", ignoreCase = true)
+            if (looksLikeModel && file.delete()) removed += 1
+        }
+        return removed
     }
 
     fun removeAll(context: Context): Int {

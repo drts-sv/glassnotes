@@ -220,6 +220,23 @@ class MainActivity : ComponentActivity() {
                 Log.i(TAG, "model share done ok=$ok shared=${manager.sharedReady()} location=${manager.locationText()}")
             }
         }
+        if (intent?.getBooleanExtra("model_prune", false) == true) {
+            thread(name = "ModelPrune") {
+                val manager = ModelManager(applicationContext)
+                val result = runCatching { kotlinx.coroutines.runBlocking { manager.pruneCopies() } }
+                Log.i(TAG, "model prune ${result.getOrNull()?.message ?: result.exceptionOrNull()}")
+            }
+        }
+        // Уборка при старте: модель может быть общей — тогда приватные и выбранные копии лишние.
+        if (intent?.getBooleanExtra("model_state", false) != true &&
+            intent?.getBooleanExtra("model_share", false) != true &&
+            intent?.getBooleanExtra("model_prune", false) != true
+        ) {
+            thread(name = "ModelPruneAuto") {
+                runCatching { kotlinx.coroutines.runBlocking { ModelManager(applicationContext).pruneCopies() } }
+                    .onFailure { Log.w(TAG, "уборка копий модели не удалась", it) }
+            }
+        }
         if (intent?.getBooleanExtra("model_state", false) == true) {
             val manager = ModelManager(applicationContext)
             Log.i(

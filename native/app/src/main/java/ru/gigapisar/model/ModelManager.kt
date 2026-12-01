@@ -97,12 +97,12 @@ class ModelManager(
 
         val installed =
             try {
-                if (manualTree() != null) {
-                    manualInstalled()
-                } else if (SharedModel.isComplete(context)) {
-                    // Общая папка (Download/GigaAM) — приоритетнее приватной: это одна копия на все
-                    // приложения, второй раз 242 МБ не нужны.
+                if (SharedModel.isComplete(context)) {
+                    // Общая папка (Загрузки/GigaAM) главнее всего: если модель общая, копий в
+                    // приложении быть не должно — значит и читать надо оттуда.
                     true
+                } else if (manualTree() != null) {
+                    manualInstalled()
                 } else {
                     readyFile.exists() &&
                         modelFile.exists() &&
@@ -130,10 +130,24 @@ class ModelManager(
      * без чистки обновление «съело» бы два движка сразу.
      */
     /** Стереть приватную копию: модель уже живёт в общей папке, вторая копия — лишние 242 МБ. */
-    private fun removePrivateCopies() {
-        listOf(modelFile, preprocessorFile, tokensFile).forEach { runCatching { it.delete() } }
-        readyFile.delete()
+    private fun removePrivateCopies(): Int {
+        var removed = 0
+        privateCopies().forEach { file -> if (file.exists() && runCatching { file.delete() }.getOrDefault(false)) removed += 1 }
         isInstalledCached = null
+        return removed
+    }
+
+    /** Всё, что относится к модели в приватной папке: боевые файлы, `.part`/`.alt`, флаг готовности. */
+    private fun privateCopies(): List<File> {
+        val base = listOf(modelFile, preprocessorFile, tokensFile, readyFile)
+        val parts =
+            base.flatMap { file ->
+                listOf(
+                    File(file.absolutePath + ".part"),
+                    File(file.absolutePath + ".alt"),
+                )
+            }
+        return base + parts + listOf(modelPart, tokensPart, preprocessorPart)
     }
 
     private fun removeLegacy() {
@@ -185,8 +199,9 @@ class ModelManager(
     /** Где лежит модель — для экрана настроек. */
     fun locationText(): String =
         when {
-            manualDirName() != null -> "общая папка «${manualDirName()}»"
+            // Общая папка главнее: если модель там, приватная и SAF-копия уже не используются.
             sharedReady() -> SharedModel.FOLDER_HUMAN
+            manualDirName() != null -> "выбранная папка «${manualDirName()}»"
             else -> modelDirectory.absolutePath
         }
 
@@ -228,6 +243,80 @@ class ModelManager(
             Log.i(TAG, "модель выложена в общую папку: ${SharedModel.FOLDER_HUMAN} (приватная копия убрана)")
             true
         }
+
+    /** Что убрала уборка копий. */
+    data class Prune(
+        val sharedReady: Boolean,
+        val privateRemoved: Int,
+        val manualRemoved: Int,
+        val looseInShared: Int,
+        val message: String,
+    )
+
+    /**
+     * Убрать лишние копии модели, если модель уже лежит в общей папке (Загрузки/GigaAM):
+     *  - приватная папка приложения — полностью, включая `.part`/`.alt` и старый v3;
+     *  - выбранная вручную папка (SAF) — файлы модели, но только если это не сама общая папка;
+     *  - в самой общей папке — мусор (`.part`, дубли «имя (1).onnx»).
+     *
+     * Без полной общей папки НИЧЕГО не удаляет: иначе можно остаться без модели вовсе.
+     */
+    suspend fun pruneCopies(): Prune =
+        withContext(Dispatchers.IO) {
+            if (!sharedReady()) {
+                val message = "в общей папке нет модели — копии не трогаю"
+                Log.i(TAG, "уборка копий: $message")
+                return@withContext Prune(false, 0, 0, 0, message)
+            }
+            val own = removePrivateCopies()
+            removeLegacy()
+            val tree = manualTree()
+            val manual = if (tree != null && manualDirName() != SharedModel.FOLDER_NAME) removeManualCopies(tree) else 0
+            val loose = SharedModel.removeWaste(context)
+            isInstalledCached = null
+            val message = "приватно $own, в выбранной папке $manual, мусор в общей $loose"
+            Log.i(TAG, "уборка копий модели: $message")
+            Prune(true, own, manual, loose, message)
+        }
+
+    /** Удалить файлы модели из SAF-папки (саму папку не трогаем). */
+    private fun removeManualCopies(tree: Uri): Int {
+        val docId = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return 0
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val names = manualModelNames()
+        var removed = 0
+        runCatching {
+            context.contentResolver
+                .query(
+                    children,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(1) ?: continue
+                        if (name !in names) continue
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                        if (runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)) {
+                            removed += 1
+                        }
+                    }
+                }
+        }
+        return removed
+    }
+
+    /** Имена, под которыми модель может лежать в чужой папке: наш v4, пакет ai-babai, прежний v3 и их огрызки. */
+    private fun manualModelNames(): Set<String> {
+        val base =
+            Kind.values().flatMap { kind -> candidates(kind) } +
+                listOf(
+                    "v3_e2e_ctc.int8.onnx",
+                    "v3_e2e_ctc_vocab.txt",
+                )
+        return base.flatMap { name -> listOf(name, "$name.part", "$name.alt") }.toSet()
+    }
 
     /** Отвязаться от общей папки: удалить файлы оттуда (останется только своя копия, если была). */
     suspend fun dropShared(): Int =
@@ -379,10 +468,12 @@ class ModelManager(
         kind: Kind,
         block: (String) -> T,
     ): T {
+        // Общая папка — первая: приватные и выбранные копии удаляются уборкой, и если бы путь
+        // брался из них, движок смотрел бы на несуществующий файл.
+        val shared = SharedModel.withPath(context, sharedName(kind)) { path -> block(path) }
+        if (shared != null) return shared
         val manual = manualFile(kind)
         if (manual == null) {
-            val shared = SharedModel.withPath(context, sharedName(kind)) { path -> block(path) }
-            if (shared != null) return shared
             val local = if (kind == Kind.MODEL) modelFile else preprocessorFile
             return block(local.absolutePath)
         }
@@ -399,11 +490,11 @@ class ModelManager(
     }
 
     fun tokensLines(): List<String> {
+        if (SharedModel.isComplete(context)) {
+            return SharedModel.readLines(context, ModelConfig.TOKENS_FILE_NAME)
+        }
         val manual = manualFile(Kind.TOKENS)
         if (manual == null) {
-            if (SharedModel.isComplete(context)) {
-                return SharedModel.readLines(context, ModelConfig.TOKENS_FILE_NAME)
-            }
             return tokensFile.readLines(Charsets.UTF_8)
         }
         return context.contentResolver
@@ -789,7 +880,7 @@ class ModelManager(
     }
 
     private companion object {
-        const val TAG = "GlasNotesDev"
+        const val TAG = "GigaAM"
         const val KEY_TREE = "tree_uri"
     }
 }
