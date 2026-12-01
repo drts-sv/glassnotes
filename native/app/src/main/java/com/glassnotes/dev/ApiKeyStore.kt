@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Ключи сервисов (DeepSeek) — по образцу `KeyVault` из giga-pisar-android: AES/GCM,
+ * Ключи сервисов (DeepSeek) хранятся в Android Keystore: AES/GCM,
  * ключ шифрования живёт в Android Keystore и никогда его не покидает. В SharedPreferences
  * остаётся только шифротекст.
  *

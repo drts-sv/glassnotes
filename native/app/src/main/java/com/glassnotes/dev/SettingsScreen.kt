@@ -353,129 +353,102 @@ fun SettingsScreen(
                     }
 
                     // ---------- 🧠 Модель распознавания ----------
+                    // Вид и управление одинаковы в GlasNote и CallScribe: строка параметров, статус,
+                    // одна кнопка действия, три иконки (⟳ перекачать, 📂 папка, 🏠 по умолчанию)
+                    // и два переключателя (Wi-Fi, сон). Никаких «сделать общей» — папка одна.
                     SettingsGroup("🧠 Модель распознавания", if (model.first) "на месте" else "нет", openModel, { openModel = !openModel }) {
                         val installed = model.first
-                        val sizeMb = model.second
                         val fullMb = (ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)).toInt()
                         val location = runCatching { ModelManager(context).locationText() }.getOrDefault("своя папка")
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Design.tint(0.06f))
-                                    .border(1.dp, Design.border, RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                        ) {
-                            Text(text = "GigaAM v4 e2e · int8 · 146 классов", color = Design.textPrimary, fontSize = 13.6.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.size(4.dp))
-                            Text(
-                                text = when {
-                                    sharing -> "кладу в общую папку · %d %%".format(sharePercent)
-                                    !installed -> "не установлена · нужно %d МБ".format(fullMb)
-                                    sharedReady -> "лежит в папке Загрузки/GigaAM · одна на два приложения"
-                                    manualDir != null -> "из выбранной папки · качать не нужно"
-                                    else -> "установлена · %d МБ".format(sizeMb)
-                                },
-                                color = Design.textSecondary.copy(alpha = 0.8f),
-                                fontSize = 12.5.sp,
-                            )
-                            Spacer(Modifier.size(4.dp))
-                            Text(
-                                text = "лежит: %s".format(location),
-                                color = Design.textSecondary.copy(alpha = 0.6f),
-                                fontSize = 12.sp,
-                            )
-                            if (!downloading && !installed && partial > 0) {
-                                Spacer(Modifier.size(4.dp))
-                                Text(
-                                    text = "есть %d МБ из %d — докачаем с этого места".format(partial / (1024 * 1024), fullMb),
-                                    color = accent.copy(alpha = 0.9f),
-                                    fontSize = 12.5.sp,
-                                )
+                        val startDownload = {
+                            val wifi = SettingsScreenHelpers.isWifi(context)
+                            if (wifiOnly && !wifi) {
+                                downloadError = "Нет Wi-Fi. Подключите сеть или выключите «Только Wi-Fi»."
+                            } else {
+                                downloadError = null
+                                progress = 0
+                                Haptics.tick(view)
+                                // Качает сервис: экран можно гасить, Doze не обрывает сеть.
+                                ModelDownloadService.clearResult(context)
+                                ModelDownloadService.start(context)
+                                downloadState = ModelDownloadService.STATE_RUNNING
                             }
-                            if (downloading && progress >= 0) {
-                                Spacer(Modifier.size(6.dp))
-                                Text(
-                                    text = "%d%% · %d из %d МБ".format(progress, fullMb.toLong() * progress / 100, fullMb),
-                                    color = accent,
-                                    fontSize = 12.5.sp,
-                                )
-                                Spacer(Modifier.size(6.dp))
+                        }
+
+                        Text(
+                            text = "GigaAM v4 · ctc-e2e · int8 · 146 классов · WER 6,7 %",
+                            color = Design.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text =
+                                when {
+                                    sharing -> "кладу в папку · %d %%".format(sharePercent)
+                                    !hasStorage -> "нет доступа к папке Загрузки"
+                                    sharedReady -> "лежит в папке Загрузки/GigaAM · одна на два приложения"
+                                    manualDir != null && installed -> "из выбранной папки · качать не нужно"
+                                    installed -> "установлена · %d МБ".format(model.second)
+                                    else -> "не скачана · %d МБ".format(fullMb)
+                                },
+                            color = if (downloadError != null) Color(0xFFFF6B6B) else Design.textSecondary.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                        )
+
+                        if ((downloading || sharing) && progress >= 0) {
+                            Spacer(Modifier.height(6.dp))
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Design.border),
+                            ) {
                                 Box(
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
+                                            .fillMaxWidth(progress / 100f)
                                             .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Design.border),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth(progress / 100f)
-                                                .height(4.dp)
-                                                .background(accent),
-                                    )
-                                }
+                                            .background(accent),
+                                )
                             }
                         }
-                        downloadError?.let { err ->
-                            Text(text = err, color = Color(0xFFFF6B6B), fontSize = 12.5.sp, lineHeight = 16.sp)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            if (downloading) {
-                                Tile("Отменить загрузку", false, accent, Modifier.weight(1f)) {
-                                    ModelDownloadService.stop(context)
-                                    progress = -1
-                                    partial = runCatching { ModelManager(context).partialBytes() }.getOrDefault(0L)
-                                    downloadError = "Остановлено. Продолжим с %d МБ.".format(partial / (1024 * 1024))
-                                }
-                            } else if (!hasStorage) {
-                                Tile("🔑 Разрешить доступ к файлам", false, accent, Modifier.weight(1f)) {
-                                    runCatching { context.startActivity(ModelManager(context).storageAccessIntent()) }
-                                    Ui.toast(context, "Включите «Все файлы» и вернитесь")
-                                    hasStorage = runCatching { ModelManager(context).canUseDirect() }.getOrDefault(false)
-                                }
-                            } else {
-                                Tile(
-                                    when {
-                                        installed -> "Перекачать модель"
-                                        partial > 0 -> "⬇ Продолжить (%d МБ)".format(partial / (1024 * 1024))
-                                        else -> "⬇ Скачать %d МБ".format(fullMb)
-                                    },
-                                    false,
-                                    accent,
-                                    Modifier.weight(1f),
-                                ) {
-                                    val wifi = SettingsScreenHelpers.isWifi(context)
-                                    if (wifiOnly && !wifi) {
-                                        downloadError = "Нет Wi-Fi. Подключите сеть или выключите «только по Wi-Fi»."
-                                    } else {
-                                        downloadError = null
-                                        progress = 0
-                                        Haptics.tick(view)
-                                        // Качает сервис: экран можно гасить, Doze не обрывает сеть.
-                                        ModelDownloadService.clearResult(context)
-                                        ModelDownloadService.start(context)
-                                        downloadState = ModelDownloadService.STATE_RUNNING
+
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            when {
+                                downloading || sharing ->
+                                    Tile("Стоп", false, accent, Modifier.weight(1f)) {
+                                        ModelDownloadService.stop(context)
+                                        progress = -1
+                                        partial = runCatching { ModelManager(context).partialBytes() }.getOrDefault(0L)
+                                        downloadError = "Остановлено. Продолжим с %d МБ.".format(partial / (1024 * 1024))
                                     }
-                                }
+                                !hasStorage ->
+                                    Tile("🔑 Разрешить доступ", false, accent, Modifier.weight(1f)) {
+                                        runCatching { context.startActivity(ModelManager(context).storageAccessIntent()) }
+                                        Ui.toast(context, "Включите «Все файлы» и вернитесь")
+                                        hasStorage = runCatching { ModelManager(context).canUseDirect() }.getOrDefault(false)
+                                    }
+                                !installed && partial > 0 ->
+                                    Tile("⬇ Продолжить %d МБ".format(partial / (1024 * 1024)), false, accent, Modifier.weight(1f)) {
+                                        startDownload()
+                                    }
+                                !installed ->
+                                    Tile("⬇ Скачать %d МБ".format(fullMb), false, accent, Modifier.weight(1f)) {
+                                        startDownload()
+                                    }
                             }
-                            Tile(if (wifiOnly) "📶 Только Wi-Fi" else "📶 Любая сеть", wifiOnly, accent, Modifier.weight(1f)) {
-                                wifiOnly = !wifiOnly
-                                AppSettings.setFlag(store, "model_wifi_only", wifiOnly)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Tile(
-                                if (manualDir != null) "📂 Сменить папку" else "📂 Папка с моделью",
-                                manualDir != null,
-                                accent,
-                                Modifier.weight(1f),
-                            ) { modelFolderLauncher.launch(null) }
+                            GlyphTile("⟳", false, accent) { startDownload() }
+                            GlyphTile("📂", manualDir != null, accent) { modelFolderLauncher.launch(null) }
                             if (manualDir != null) {
-                                Tile("Папку по умолчанию", false, accent, Modifier.weight(1f)) {
+                                GlyphTile("🏠", false, accent) {
                                     ModelManager(context).setManualTree(null)
                                     manualDir = null
                                     downloadError = null
@@ -483,26 +456,41 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        Text(
-                            text = "Модель хранится в папке — по умолчанию «Загрузки/GigaAM». Скачанное переносится туда само; " +
-                                "если папку уже заполнило второе приложение владельца, качать не нужно — папка находится сама.",
-                            color = Design.textSecondary.copy(alpha = 0.6f),
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp,
-                        )
-                        if (!batteryExempt) {
-                            Tile("⏻ Не выключать при сне", false, accent, Modifier.fillMaxWidth()) {
+
+                        Spacer(Modifier.height(10.dp))
+                        ToggleRow("📶 Только Wi-Fi", wifiOnly) { on ->
+                            wifiOnly = on
+                            AppSettings.setFlag(store, "model_wifi_only", on)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        ToggleRow("⏻ Не уходить в сон при скачивании", batteryExempt) { on ->
+                            if (on) {
                                 SettingsScreenHelpers.requestIgnoreBattery(context) { batteryExempt = it }
+                            } else {
+                                Ui.toast(context, "Выключить можно в настройках батареи Android")
                             }
                         }
+
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Источники: GitHub-релиз giga-pisar-android, затем Hugging Face. " +
-                                "Качается во временный файл, проверяется по SHA-256 и только потом подменяет рабочую модель. " +
-                                "При обрыве скачанное сохраняется — экран можно гасить, загрузка не прервётся.",
+                            text = "Модель хранится в папке, по умолчанию «Загрузки/GigaAM»: её находит и второе " +
+                                "приложение владельца, второй раз качать не нужно. Скачанное переносится в папку само.",
                             color = Design.textSecondary.copy(alpha = 0.6f),
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             lineHeight = 15.sp,
                         )
+                        if (hasStorage) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "лежит: $location",
+                                color = Design.textSecondary.copy(alpha = 0.5f),
+                                fontSize = 10.5.sp,
+                            )
+                        }
+                        downloadError?.let { err ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(text = err, color = Color(0xFFFF6B6B), fontSize = 11.5.sp, lineHeight = 15.sp)
+                        }
                     }
 
                     // ---------- ✨ DeepSeek (#117/#118) ----------
@@ -880,14 +868,14 @@ fun SettingsScreen(
                             lineHeight = 16.sp,
                         )
                         Spacer(Modifier.height(8.dp))
-                        LicenseRow("GlasNote", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
-                        LicenseRow("GigaAM v4 — модель и словарь", "MIT", "https://github.com/salute-developers/GigaAM")
-                        LicenseRow("ONNX-веса v4 int8 (ai-babai)", "MIT", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
-                        LicenseRow("Silero VAD", "MIT", "https://github.com/snakers4/silero-vad")
-                        LicenseRow("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime")
-                        LicenseRow("Jetpack Compose, AndroidX", "Apache 2.0", "https://developer.android.com/jetpack/androidx")
-                        LicenseRow("Kotlin, kotlinx.coroutines", "Apache 2.0", "https://kotlinlang.org")
-                        LicenseRow("DeepSeek API — по желанию", "сервис", "https://platform.deepseek.com")
+                        LicenseRow("GlasNote 1.0.33", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
+                        LicenseRow("GigaAM v4 — модель и словарь", "MIT · © GigaChat Team (SaluteDevices)", "https://github.com/salute-developers/GigaAM")
+                        LicenseRow("Веса v4 ctc-e2e int8", "MIT · ai-babai", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
+                        LicenseRow("Silero VAD", "MIT · © Silero Team", "https://github.com/snakers4/silero-vad")
+                        LicenseRow("ONNX Runtime 1.22.0", "MIT · © Microsoft", "https://github.com/microsoft/onnxruntime")
+                        LicenseRow("Jetpack Compose, AndroidX", "Apache 2.0 · © Google", "https://developer.android.com/jetpack/androidx")
+                        LicenseRow("Kotlin, kotlinx.coroutines", "Apache 2.0 · © JetBrains", "https://kotlinlang.org")
+                        LicenseRow("DeepSeek API — по желанию", "сервис, условия DeepSeek", "https://platform.deepseek.com")
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Текст лицензий MIT и Apache 2.0 — по ссылкам выше. " +
@@ -1128,6 +1116,39 @@ private fun ToggleRow(
             modifier = Modifier.weight(1f).padding(end = 10.dp),
         )
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Квадратная иконка-кнопка рядом с плитками: ⟳ перекачать, 📂 папка, 🏠 сброс. */
+@Composable
+private fun GlyphTile(
+    glyph: String,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val view = LocalView.current
+    Box(
+        modifier =
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (active) accent.copy(alpha = 0.12f) else Design.surfaceSoft)
+                .border(
+                    1.dp,
+                    if (active) accent.copy(alpha = 0.25f) else Design.border,
+                    RoundedCornerShape(14.dp),
+                ).clickable {
+                    Haptics.tick(view)
+                    onClick()
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = glyph,
+            color = if (active) Design.textPrimary else Design.textSecondary.copy(alpha = 0.85f),
+            fontSize = 17.sp,
+        )
     }
 }
 

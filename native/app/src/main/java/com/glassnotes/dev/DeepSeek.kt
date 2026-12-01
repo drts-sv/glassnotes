@@ -11,7 +11,7 @@ import java.net.URL
 /**
  * «Улучшить текст» через DeepSeek.
  *
- * Что взято из `ru/gigapisar/brain` (giga-pisar-android) по итогам живых замеров 12.11.2026:
+ * Что заложено по итогам живых замеров 12.11.2026:
  *  - `deepseek-flash` + `"thinking": {"type": "disabled"}`: у flash размышления включены
  *    по умолчанию и дают 534 выходных токена вместо 56 — в 6,8 раза дороже;
  *  - дешёвый режим «только текст» ([clean]): сами пункты «что изменено» стоили дороже
@@ -292,7 +292,7 @@ object DeepSeek {
         return Answer(answer, cost)
     }
 
-    /** Понятная причина вместо кода: формулировки как в giga-pisar-android. */
+    /** Понятная причина вместо кода. */
     fun describeFailure(
         code: Int,
         raw: String,
