@@ -208,6 +208,9 @@ class ModelManager(
     /** Готова ли модель в общей папке Download/GigaAM. */
     fun sharedReady(): Boolean = SharedModel.isComplete(context)
 
+    /** Есть ли прямой доступ к Загрузкам («Все файлы»): без него модель некуда класть. */
+    fun canUseDirect(): Boolean = SharedModel.canUseDirect()
+
     /** Общей папке нужен режим «Все файлы»: без него вторая сторона чужие файлы не увидит. */
     fun needsStorageAccess(): Boolean = !SharedModel.canUseDirect()
 

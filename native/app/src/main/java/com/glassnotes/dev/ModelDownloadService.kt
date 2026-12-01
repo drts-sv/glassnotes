@@ -52,10 +52,21 @@ class ModelDownloadService : Service() {
         job =
             scope.launch {
                 try {
-                    ModelManager(applicationContext).download { percent ->
+                    val manager = ModelManager(applicationContext)
+                    manager.download { percent ->
                         publish(state = STATE_RUNNING, progress = percent, message = null)
                         updateNotification(percent)
                     }
+                    // Модель живёт в папке: сразу переносим в Загрузки/GigaAM, приватную копию убираем.
+                    if (!manager.sharedReady()) {
+                        runCatching {
+                            manager.makeShared { percent ->
+                                publish(state = STATE_RUNNING, progress = percent, message = null)
+                                updateNotification(percent)
+                            }
+                        }
+                    }
+                    runCatching { manager.pruneCopies() }
                     publish(state = STATE_OK, progress = 100, message = null)
                     updateNotification(100, done = true)
                 } catch (error: CancellationException) {
