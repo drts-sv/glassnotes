@@ -205,6 +205,32 @@ fun SettingsScreen(
     val downloading = downloadState == ModelDownloadService.STATE_RUNNING
     var batteryExempt by remember { mutableStateOf(SettingsScreenHelpers.ignoringBattery(context)) }
 
+    // Модель из общей папки: GlasNote и CallScribe читают ОДНИ файлы (242 МБ не качать дважды).
+    var manualDir by remember { mutableStateOf(runCatching { ModelManager(context).manualDirName() }.getOrNull()) }
+    val modelFolderLauncher =
+        androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+        ) { uri ->
+            if (uri != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                ModelManager(context).setManualTree(uri)
+            }
+            val manager = ModelManager(context)
+            manualDir = manager.manualDirName()
+            val ok = manager.isInstalled()
+            model = ok to runCatching { manager.modelFile.length() / (1024 * 1024) }.getOrDefault(0L)
+            if (!ok) {
+                downloadError = "В папке нет модели v4: нужны model.int8.onnx, preprocessor.onnx, tokens.txt"
+            }
+            android.util.Log.i("GlasNotesDev", "модель: папка %s, установлена %s".format(manualDir ?: "своя", ok))
+        }
+
+
     // Прогресс живёт в SharedPreferences сервиса — опрашиваем, пока экран открыт.
     LaunchedEffect(Unit) {
         while (true) {
@@ -229,7 +255,7 @@ fun SettingsScreen(
             }
             if (percent != progress) progress = percent
             if (state == ModelDownloadService.STATE_OK) {
-                model = true to runCatching { ModelManager(context).modelFile.length() / (1024 * 1024) }.getOrDefault(214L)
+                model = true to runCatching { ModelManager(context).modelFile.length() / (1024 * 1024) }.getOrDefault(231L)
                 partial = 0L
                 ModelDownloadService.clearResult(context)
                 downloadState = ModelDownloadService.STATE_IDLE
@@ -323,6 +349,8 @@ fun SettingsScreen(
                     SettingsGroup("🧠 Модель распознавания", if (model.first) "на месте" else "нет", openModel, { openModel = !openModel }) {
                         val installed = model.first
                         val sizeMb = model.second
+                        val fullMb = (ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)).toInt()
+                        val location = runCatching { ModelManager(context).locationText() }.getOrDefault("своя папка")
                         Column(
                             modifier =
                                 Modifier
@@ -332,17 +360,27 @@ fun SettingsScreen(
                                     .border(1.dp, Design.border, RoundedCornerShape(16.dp))
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
-                            Text(text = "GigaAM v3 e2e", color = Design.textPrimary, fontSize = 13.6.sp, fontWeight = FontWeight.Medium)
+                            Text(text = "GigaAM v4 e2e · int8 · 146 классов", color = Design.textPrimary, fontSize = 13.6.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.size(4.dp))
                             Text(
-                                text = if (installed) "установлена · %d МБ".format(sizeMb) else "не установлена",
+                                text = when {
+                                    !installed -> "не установлена · нужно %d МБ".format(fullMb)
+                                    manualDir != null -> "из общей папки · качать не нужно"
+                                    else -> "установлена · %d МБ".format(sizeMb)
+                                },
                                 color = Design.textSecondary.copy(alpha = 0.8f),
                                 fontSize = 12.5.sp,
+                            )
+                            Spacer(Modifier.size(4.dp))
+                            Text(
+                                text = "лежит: %s".format(location),
+                                color = Design.textSecondary.copy(alpha = 0.6f),
+                                fontSize = 12.sp,
                             )
                             if (!downloading && !installed && partial > 0) {
                                 Spacer(Modifier.size(4.dp))
                                 Text(
-                                    text = "есть %d МБ из 214 — докачаем с этого места".format(partial / (1024 * 1024)),
+                                    text = "есть %d МБ из %d — докачаем с этого места".format(partial / (1024 * 1024), fullMb),
                                     color = accent.copy(alpha = 0.9f),
                                     fontSize = 12.5.sp,
                                 )
@@ -350,7 +388,7 @@ fun SettingsScreen(
                             if (downloading && progress >= 0) {
                                 Spacer(Modifier.size(6.dp))
                                 Text(
-                                    text = "%d%% · %d из 214 МБ".format(progress, 214L * progress / 100),
+                                    text = "%d%% · %d из %d МБ".format(progress, fullMb.toLong() * progress / 100, fullMb),
                                     color = accent,
                                     fontSize = 12.5.sp,
                                 )
@@ -389,7 +427,7 @@ fun SettingsScreen(
                                     when {
                                         installed -> "Перекачать модель"
                                         partial > 0 -> "⬇ Продолжить (%d МБ)".format(partial / (1024 * 1024))
-                                        else -> "⬇ Скачать 214 МБ"
+                                        else -> "⬇ Скачать %d МБ".format(fullMb)
                                     },
                                     false,
                                     accent,
@@ -414,6 +452,18 @@ fun SettingsScreen(
                                 AppSettings.setFlag(store, "model_wifi_only", wifiOnly)
                             }
                         }
+                        Tile(
+                            if (manualDir != null) "📂 Другая папка с моделью" else "📂 Взять модель из общей папки",
+                            manualDir != null,
+                            accent,
+                            Modifier.fillMaxWidth(),
+                        ) { modelFolderLauncher.launch(null) }
+                        Text(
+                            text = "CallScribe и GlasNote держат одну копию модели в общей папке: выберите её один раз в обоих приложениях — скачивать дважды не нужно.",
+                            color = Design.textSecondary.copy(alpha = 0.6f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                        )
                         if (!batteryExempt) {
                             Tile("⏻ Не выключать при сне", false, accent, Modifier.fillMaxWidth()) {
                                 SettingsScreenHelpers.requestIgnoreBattery(context) { batteryExempt = it }
@@ -768,7 +818,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Запись превращается в текст прямо на телефоне — модель GigaAM v3 e2e " +
+                            text = "Запись превращается в текст прямо на телефоне — модель GigaAM v4 e2e " +
                                 "(ONNX int8) работает без интернета. Дата, время и категория разбираются " +
                                 "из самой фразы. Интернет нужен только для загрузки модели и для " +
                                 "DeepSeek, если он включён.",
@@ -783,7 +833,7 @@ fun SettingsScreen(
                         Spacer(Modifier.height(8.dp))
                         LinkRow("Проект на GitHub", "https://github.com/drts-sv/glassnotes")
                         LinkRow("Релизы и APK", "https://github.com/drts-sv/glassnotes/releases")
-                        LinkRow("Модель распознавания", "https://github.com/drts-sv/GigaAM/releases/tag/model-v3")
+                        LinkRow("Модель распознавания", "https://github.com/drts-sv/GigaAM/releases/tag/model-v4")
                     }
 
                     // ---------- 🔄 Обновление ----------
@@ -805,8 +855,8 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                         LicenseRow("GlasNote", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
-                        LicenseRow("GigaAM v3 — модель и словарь", "MIT", "https://github.com/salute-developers/GigaAM")
-                        LicenseRow("ONNX-веса int8 (istupakov)", "MIT", "https://huggingface.co/istupakov/gigaam-v3-onnx")
+                        LicenseRow("GigaAM v4 — модель и словарь", "MIT", "https://github.com/salute-developers/GigaAM")
+                        LicenseRow("ONNX-веса v4 int8 (ai-babai)", "MIT", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
                         LicenseRow("Silero VAD", "MIT", "https://github.com/snakers4/silero-vad")
                         LicenseRow("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime")
                         LicenseRow("Jetpack Compose, AndroidX", "Apache 2.0", "https://developer.android.com/jetpack/androidx")

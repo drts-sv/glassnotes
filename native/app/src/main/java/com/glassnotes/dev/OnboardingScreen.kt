@@ -388,7 +388,7 @@ private fun ModelStep(
             }
         }
         Text(
-            text = "GigaAM v3 — 214 МБ. Она превращает речь в текст прямо на телефоне: без интернета и без отправки звука куда-либо.",
+            text = "GigaAM v4 — %d МБ. Она превращает речь в текст прямо на телефоне: без интернета и без отправки звука куда-либо.".format(ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)),
             color = Design.textPrimary.copy(alpha = 0.9f),
             fontSize = 13.6.sp,
             lineHeight = 19.sp,
@@ -408,7 +408,7 @@ private fun ModelStep(
 
         if (downloading) {
             Text(
-                text = if (progress >= 0) "%d%% · %d из 214 МБ".format(progress, 214L * progress / 100) else "готовим загрузку…",
+                text = if (progress >= 0) "%d%% · %d из %d МБ".format(progress, (ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024) / 100) * progress, ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)) else "готовим загрузку…",
                 color = accent,
                 fontSize = 13.sp,
             )
@@ -436,7 +436,7 @@ private fun ModelStep(
             )
         } else if (!ready && partialMb > 0) {
             Text(
-                text = "уже скачано %d МБ из 214 — продолжим с этого места".format(partialMb),
+                text = "уже скачано %d МБ из %d — продолжим с этого места".format(partialMb, ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)),
                 color = accent.copy(alpha = 0.9f),
                 fontSize = 12.5.sp,
             )
@@ -467,7 +467,7 @@ private fun ModelStep(
                     ready -> "Модель на месте"
                     downloading -> "Остановить загрузку"
                     partialMb > 0 -> "Продолжить загрузку"
-                    else -> "Скачать 214 МБ"
+                    else -> "Скачать %d МБ".format(ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024))
                 },
                 color = if (ready) accent else Color.White,
                 fontSize = 15.sp,

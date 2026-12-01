@@ -26,7 +26,7 @@ import ru.gigapisar.model.ModelManager
  * Скачивание модели вне UI: экран можно гасить, приложение — уводить в фон.
  *
  * Зачем сервис: Doze (`mState=IDLE`) отрезает сеть обычному приложению, даже если у него
- * есть WakeLock, — DNS перестаёт резолвиться и 224 МБ обрываются. Foreground-сервис
+ * есть WakeLock, — DNS перестаёт резолвиться и 231 МБ обрываются. Foreground-сервис
  * типа `dataSync` + уведомление с прогрессом продолжают загрузку, а вместе с исключением
  * из оптимизации батареи (его просит экран настроек) сеть остаётся живой.
  *
@@ -85,7 +85,7 @@ class ModelDownloadService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel =
                 NotificationChannel(CHANNEL_ID, "Скачивание модели", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Загрузка GigaAM v3"
+                    description = "Загрузка GigaAM v4"
                     setShowBadge(false)
                 }
             manager.createNotificationChannel(channel)

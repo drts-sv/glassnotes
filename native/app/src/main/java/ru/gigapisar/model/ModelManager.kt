@@ -1,8 +1,11 @@
 package ru.gigapisar.model
 
 import android.content.Context
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.provider.DocumentsContract
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -43,11 +46,18 @@ class ModelManager(
                 ModelConfig.MODEL_FILE_NAME,
             )
 
-    val vocabFile: File
+    val preprocessorFile: File
         get() =
             File(
                 modelDirectory,
-                ModelConfig.VOCAB_FILE_NAME,
+                ModelConfig.PREPROCESSOR_FILE_NAME,
+            )
+
+    val tokensFile: File
+        get() =
+            File(
+                modelDirectory,
+                ModelConfig.TOKENS_FILE_NAME,
             )
 
     private val readyFile: File
@@ -64,11 +74,18 @@ class ModelManager(
                 "${ModelConfig.MODEL_FILE_NAME}.part",
             )
 
-    private val vocabPart: File
+    private val tokensPart: File
         get() =
             File(
                 modelDirectory,
-                "${ModelConfig.VOCAB_FILE_NAME}.part",
+                "${ModelConfig.TOKENS_FILE_NAME}.part",
+            )
+
+    private val preprocessorPart: File
+        get() =
+            File(
+                modelDirectory,
+                "${ModelConfig.PREPROCESSOR_FILE_NAME}.part",
             )
 
     @Volatile
@@ -79,10 +96,16 @@ class ModelManager(
 
         val installed =
             try {
-                readyFile.exists() &&
-                    modelFile.exists() &&
-                    vocabFile.exists() &&
-                    modelFile.length() == ModelConfig.EXPECTED_MODEL_SIZE
+                if (manualTree() != null) {
+                    manualInstalled()
+                } else {
+                    readyFile.exists() &&
+                        modelFile.exists() &&
+                        preprocessorFile.exists() &&
+                        tokensFile.exists() &&
+                        modelFile.length() == ModelConfig.EXPECTED_MODEL_SIZE &&
+                        preprocessorFile.length() == ModelConfig.PREPROCESSOR_SIZE
+                }
             } catch (_: Throwable) {
                 false
             }
@@ -97,10 +120,243 @@ class ModelManager(
     /** Сколько уже лежит в .part — для кнопки «Продолжить». */
     fun partialBytes(): Long = runCatching { modelPart.length() }.getOrDefault(0L)
 
+    /**
+     * Файлы прежнего движка (v3). После перехода на v4 они не нужны, а это 225 МБ на телефоне:
+     * без чистки обновление «съело» бы два движка сразу.
+     */
+    private fun removeLegacy() {
+        listOf(
+            "v3_e2e_ctc.int8.onnx",
+            "v3_e2e_ctc.int8.onnx.part",
+            "v3_e2e_ctc.int8.onnx.alt",
+            "v3_e2e_ctc_vocab.txt",
+            "v3_e2e_ctc_vocab.txt.part",
+            "v3_e2e_ctc_vocab.txt.alt",
+        ).forEach { name ->
+            runCatching { File(modelDirectory, name).delete() }
+        }
+    }
+
+    // ---- Модель из общей папки -------------------------------------------------------------
+    // Владелец держит два приложения на GigaAM (CallScribe и GlasNote). У каждого своя приватная
+    // папка, поэтому без этой части модель качалась бы дважды. Здесь — «подключить папку» через
+    // SAF: файлы остаются там, где лежат, мы лишь читаем их по выданному разрешению. Копировать
+    // 242 МБ в приватную папку смысла нет — это тот же расход места плюс ожидание.
+
+    private val customPrefs
+        get() = context.getSharedPreferences("model_custom", Context.MODE_PRIVATE)
+
+    /** Папка, выбранная вручную; null — обычная приватная папка приложения. */
+    fun manualTree(): Uri? =
+        customPrefs
+            .getString(KEY_TREE, null)
+            ?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
+
+    /** Как папка называется для человека: последний кусок пути. */
+    fun manualDirName(): String? =
+        manualTree()
+            ?.lastPathSegment
+            ?.substringAfterLast(':')
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() }
+
+    /** Подключить папку (uri из ACTION_OPEN_DOCUMENT_TREE) или вернуться к своей. */
+    fun setManualTree(uri: Uri?) {
+        customPrefs
+            .edit()
+            .apply {
+                if (uri == null) remove(KEY_TREE) else putString(KEY_TREE, uri.toString())
+            }.apply()
+        isInstalledCached = null
+    }
+
+    /** Где лежит модель — для экрана настроек. */
+    fun locationText(): String =
+        manualDirName()?.let { "общая папка «$it»" } ?: modelDirectory.absolutePath
+
+    private fun manualInstalled(): Boolean {
+        val model = manualFile(Kind.MODEL) ?: return false
+        if (manualFile(Kind.PREPROCESSOR) == null) return false
+        if (manualFile(Kind.TOKENS) == null) return false
+        // Точно наш размер или хотя бы вес взрослой модели: пакет ai-babai кладёт рядом
+        // и fp32, и int4 — жёсткое равенство отсекло бы годные файлы.
+        val size = sizeOf(model)
+        return size == ModelConfig.EXPECTED_MODEL_SIZE || size > 100_000_000L
+    }
+
+    private fun sizeOf(uri: Uri): Long =
+        runCatching {
+            context.contentResolver
+                .openFileDescriptor(uri, "r")
+                ?.use { it.statSize }
+                ?: -1L
+        }.getOrDefault(-1L)
+
+    /** Документ из подключённой папки по имени: наши имена, затем имена из пакета ai-babai. */
+    private fun manualFile(kind: Kind): Uri? {
+        val tree = manualTree() ?: return null
+        val names = candidates(kind)
+        val docId = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        return runCatching {
+            context.contentResolver
+                .query(
+                    children,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    ),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(1) in names) {
+                            return@use DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                        }
+                    }
+                    null
+                }
+        }.getOrNull()
+    }
+
+    /**
+     * Скопировать модель в общую папку (SAF-дерево), чтобы её могло взять второе приложение —
+     * CallScribe и GlasNote. Пишем потоково, кусками по 1 МБ: 242 МБ в память не влезли бы.
+     * Существующий файл с тем же именем перезаписываем, чтобы не плодить копии.
+     */
+    fun exportTo(
+        tree: Uri,
+        onProgress: (Int) -> Unit,
+    ): List<String> {
+        val resolver = context.contentResolver
+        val docId =
+            runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
+                ?: throw IllegalStateException("папка не открывается")
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val files = listOf(modelFile, preprocessorFile, tokensFile).filter { it.exists() }
+        val total = files.sumOf { it.length() }.coerceAtLeast(1L)
+        var copiedTotal = 0L
+        val names = mutableListOf<String>()
+        files.forEach { file ->
+            val target =
+                childByName(tree, children, file.name)
+                    ?: DocumentsContract.createDocument(resolver, children, "application/octet-stream", file.name)
+                    ?: throw IllegalStateException("не удалось создать ${file.name} в выбранной папке")
+            resolver.openOutputStream(target, "wt")?.use { out ->
+                file.inputStream().buffered(1 shl 20).use { input ->
+                    val buffer = ByteArray(1 shl 20)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        copiedTotal += read
+                        onProgress(((copiedTotal * 100) / total).toInt().coerceIn(0, 100))
+                    }
+                }
+            } ?: throw IllegalStateException("не удалось записать ${file.name}")
+            names += file.name
+        }
+        return names
+    }
+
+    private fun childByName(
+        tree: Uri,
+        children: Uri,
+        name: String,
+    ): Uri? =
+        runCatching {
+            context.contentResolver
+                .query(
+                    children,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    ),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(1) == name) {
+                            return@use DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                        }
+                    }
+                    null
+                }
+        }.getOrNull()
+
+    private fun candidates(kind: Kind): List<String> =
+        when (kind) {
+            Kind.MODEL ->
+                listOf(
+                    ModelConfig.MODEL_FILE_NAME,
+                    "model.int8.onnx",
+                    "model.onnx",
+                )
+            Kind.PREPROCESSOR ->
+                listOf(
+                    ModelConfig.PREPROCESSOR_FILE_NAME,
+                    "preprocessor.onnx",
+                )
+            Kind.TOKENS ->
+                listOf(
+                    ModelConfig.TOKENS_FILE_NAME,
+                    "tokens.txt",
+                )
+        }
+
+    /** Путь к графу для onnxruntime: свой файл или дескриптор из общей папки. */
+    fun <T> withModelPath(block: (String) -> T): T = withPath(Kind.MODEL, block)
+
+    fun <T> withPreprocessorPath(block: (String) -> T): T = withPath(Kind.PREPROCESSOR, block)
+
+    private fun <T> withPath(
+        kind: Kind,
+        block: (String) -> T,
+    ): T {
+        val manual = manualFile(kind)
+        if (manual == null) {
+            val local = if (kind == Kind.MODEL) modelFile else preprocessorFile
+            return block(local.absolutePath)
+        }
+        // SAF пути не даёт, но открытый дескриптор виден как /proc/self/fd/N, и нативный код
+        // читает его как обычный файл — модель остаётся на месте, без копии на 242 МБ.
+        val descriptor =
+            context.contentResolver.openFileDescriptor(manual, "r")
+                ?: throw IllegalStateException("файл модели в выбранной папке не открывается")
+        try {
+            return block("/proc/self/fd/${descriptor.fd}")
+        } finally {
+            descriptor.close()
+        }
+    }
+
+    fun tokensLines(): List<String> {
+        val manual = manualFile(Kind.TOKENS)
+        if (manual == null) return tokensFile.readLines(Charsets.UTF_8)
+        return context.contentResolver
+            .openInputStream(manual)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readLines() }
+            ?: throw IllegalStateException("в выбранной папке нет словаря tokens.txt")
+    }
+
+    /** Сколько занимает модель на диске: своя папка или ничего (общая посчитана системой). */
+    fun installedBytes(): Long =
+        when {
+            manualTree() != null -> 0L
+            isInstalled() -> modelFile.length() + preprocessorFile.length() + tokensFile.length()
+            else -> 0L
+        }
+
+    private enum class Kind { MODEL, PREPROCESSOR, TOKENS }
+
     suspend fun download(onProgress: suspend (Int) -> Unit) {
         withContext(Dispatchers.IO) {
             isInstalledCached = null
             modelDirectory.mkdirs()
+            removeLegacy()
 
             val locks = Locks(context)
             locks.acquire()
@@ -113,25 +369,39 @@ class ModelManager(
                     onProgress = onProgress,
                 )
 
-                vocabPart.delete()
+                preprocessorPart.delete()
                 downloadFromMirrors(
-                    urls = ModelConfig.VOCAB_URLS,
-                    destination = vocabPart,
-                    expectedSize = -1L,
-                    expectedSha256 = ModelConfig.VOCAB_SHA256,
+                    urls = ModelConfig.PREPROCESSOR_URLS,
+                    destination = preprocessorPart,
+                    expectedSize = ModelConfig.PREPROCESSOR_SIZE,
+                    expectedSha256 = ModelConfig.PREPROCESSOR_SHA256,
                     onProgress = {},
                 )
-                validateVocabulary(vocabPart)
+
+                tokensPart.delete()
+                downloadFromMirrors(
+                    urls = ModelConfig.TOKENS_URLS,
+                    destination = tokensPart,
+                    expectedSize = -1L,
+                    expectedSha256 = ModelConfig.TOKENS_SHA256,
+                    onProgress = {},
+                )
+                validateTokens(tokensPart)
 
                 // Всё проверено — только теперь трогаем боевые файлы.
                 readyFile.delete()
                 moveFile(modelPart, modelFile)
-                moveFile(vocabPart, vocabFile)
+                moveFile(preprocessorPart, preprocessorFile)
+                moveFile(tokensPart, tokensFile)
                 readyFile.writeText("ok")
                 isInstalledCached = true
                 Log.i(
                     TAG,
-                    "модель установлена: %d б, словарь %d строк".format(modelFile.length(), ModelConfig.VOCAB_SIZE),
+                    "модель установлена: %d б, препроцессор %d б, словарь %d строк".format(
+                        modelFile.length(),
+                        preprocessorFile.length(),
+                        ModelConfig.TOKENS_COUNT,
+                    ),
                 )
             } catch (error: Throwable) {
                 isInstalledCached = null
@@ -338,15 +608,15 @@ class ModelManager(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun validateVocabulary(file: File) {
+    private fun validateTokens(file: File) {
         val lines =
             file
                 .readLines(Charsets.UTF_8)
                 .filter { it.isNotBlank() }
 
-        require(lines.size == ModelConfig.VOCAB_SIZE) {
-            "Неожиданный размер vocabulary: ${lines.size}, " +
-                "ожидалось ${ModelConfig.VOCAB_SIZE}"
+        require(lines.size == ModelConfig.TOKENS_COUNT) {
+            "Неожиданный размер словаря: ${lines.size}, " +
+                "ожидалось ${ModelConfig.TOKENS_COUNT}"
         }
 
         lines.forEachIndexed { index, line ->
@@ -354,14 +624,8 @@ class ModelManager(
                 line.lastIndexOf(' ')
 
             require(separator > 0) {
-                "Некорректная строка vocabulary #$index"
+                "Некорректная строка словаря #$index"
             }
-
-            val token =
-                line.substring(
-                    0,
-                    separator,
-                )
 
             val id =
                 line
@@ -371,11 +635,17 @@ class ModelManager(
                     .toIntOrNull()
 
             require(id == index) {
-                "Некорректный ID vocabulary: " +
+                "Некорректный ID словаря: " +
                     "строка=$index, id=$id"
             }
 
             if (index == ModelConfig.BLANK_ID) {
+                val token =
+                    line.substring(
+                        0,
+                        separator,
+                    )
+
                 require(token == "<blk>") {
                     "Последний токен должен быть <blk>, " +
                         "получен: $token"
@@ -440,5 +710,6 @@ class ModelManager(
 
     private companion object {
         const val TAG = "GlasNotesDev"
+        const val KEY_TREE = "tree_uri"
     }
 }

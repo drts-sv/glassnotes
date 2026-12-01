@@ -2117,8 +2117,14 @@ private fun NoteCard(
                     )
                 }
                 if (note.categoryIds.contains("important") && !note.done) {
-                    // .important-chip боевого — плотнее остальных.
-                    Badge(text = "🔥 важное", fg = Color.White, bg = Color(0xFFFF6B4A).copy(alpha = 0.72f), bold = true)
+                    // Вместо плашки «🔥 важное» — звезда: важность видно с первого взгляда,
+                    // а широкая оранжевая плашка спорила с метками категорий.
+                    Box(
+                        modifier = Modifier.height(18.dp).padding(start = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StarMark(color = Color(0xFFFFB020), side = 14.dp)
+                    }
                 }
                 val status = statusLabel(note)
                 Badge(
@@ -2286,6 +2292,27 @@ private fun EditSectionHeader(
  * Крестик, а не корзинка: корзина в интерфейсах означает удаление самого объекта,
  * здесь же сбрасывается только значение поля (дата/время).
  */
+/** Звезда маркера «важное» — Canvas, без библиотек иконок: 5 лучей, внешний радиус = половина. */
+@Composable
+private fun StarMark(color: Color, side: androidx.compose.ui.unit.Dp) {
+    Canvas(modifier = Modifier.size(side)) {
+        val outer = size.minDimension / 2f
+        val inner = outer * 0.45f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val path = Path()
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) outer else inner
+            val angle = Math.toRadians((-90 + i * 36).toDouble())
+            val x = cx + (r * kotlin.math.cos(angle)).toFloat()
+            val y = cy + (r * kotlin.math.sin(angle)).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path, color)
+    }
+}
+
 @Composable
 private fun ClearIconTile(onClick: () -> Unit) {
     val danger = Color(0xFFFF6B6B)
