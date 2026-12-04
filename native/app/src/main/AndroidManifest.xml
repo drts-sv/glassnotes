@@ -56,6 +56,22 @@
             </intent-filter>
         </activity>
 
+        <!-- Быстрое добавление заметки текстом: ярлык «Новая заметка» и системное CREATE_NOTE.
+             Окно самостоятельное, главный экран не открывается — «на ходу» быстрее. -->
+        <activity
+            android:name="com.glassnotes.dev.QuickAddActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Новая заметка"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="stateVisible|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- #195: плитка «Записать» в шторке — запись в один тап. -->
         <service
             android:name="com.glassnotes.dev.RecordTileService"

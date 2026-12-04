@@ -134,6 +134,8 @@ fun NotesScreen(
 ) {
     var notes by remember { mutableStateOf<List<NoteRow>>(emptyList()) }
     var tab by remember { mutableStateOf("active") }
+    var revision by remember { mutableIntStateOf(0) }
+    // revision — счётчик обновлений списка: локальные правки и возврат из других окон.
     // При каждом новом открытии приложения — вкладка «Активные», как бы ни закрыли прошлый раз.
     // Ловим ON_START: это и холодный запуск, и возврат из фона.
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -141,6 +143,8 @@ fun NotesScreen(
         val observer =
             androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_START) tab = "active"
+                // Возврат из окна быстрой заметки: база могла измениться снаружи — перечитываем.
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) revision++
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -152,7 +156,6 @@ fun NotesScreen(
     var shoppingOpen by remember { mutableStateOf(false) }
     var dateFilter by remember { mutableStateOf<String?>(null) }
     var categoryFilter by remember { mutableStateOf<String?>(null) }
-    var revision by remember { mutableIntStateOf(0) }
 
     // Тема: "auto" идёт за системой. Перечитываем при открытии/закрытии настроек,
     // потому что там выбирают «светлая / тёмная / как в системе».
@@ -1531,37 +1534,23 @@ private fun HeaderCard(
         ) {
             if (Design.style == "material") {
                 // .header-main в Material: заголовок строчными 26 sp + счётчик подписью.
-                Column(modifier = Modifier.weight(1f)) {
+                // Строка шапки: «Заметки (6)» — счётчик текущей вкладки в скобках, справа кнопки.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "Заметки",
+                        text = "Заметки (" + (if (tab == "done") done else active) + ")",
                         color = Design.textPrimary,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = (-0.3).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.size(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Чип показывает счётчик только выбранной вкладки: «Активные · 6» / «Выполнено · 27».
-                        Box(
-                            modifier =
-                                Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(accent.copy(alpha = 0.18f))
-                                    .padding(horizontal = 11.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = (if (tab == "done") "Выполнено" else "Активные") + " · " + (if (tab == "done") done else active),
-                                color = Design.textPrimary.copy(alpha = 0.9f),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        if (filterLabel != null) {
-                            FilterBadge(filterLabel, accent, onClearFilter)
-                        }
+                    if (filterLabel != null) {
+                        FilterBadge(filterLabel, accent, onClearFilter)
                     }
                 }
             } else {

@@ -129,9 +129,23 @@ class MainActivity : ComponentActivity() {
                 .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_mic))
                 .setIntent(intent)
                 .build()
-        runCatching { sm.setDynamicShortcuts(listOf(shortcut)) }
-            .onSuccess { Log.i(TAG, "ярлык «Записать» установлен") }
-            .onFailure { Log.w(TAG, "ярлык «Записать» не установлен", it) }
+        // Второй ярлык — быстрая заметка текстом: своё окно, без записи и без главного экрана.
+        val quick =
+            android.content.pm.ShortcutInfo.Builder(this, "quick_add")
+                .setShortLabel("Новая заметка")
+                .setLongLabel("Добавить заметку текстом")
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_pencil))
+                // action обязателен: ShortcutInfo с «пустым» Intent падает с
+                // «intent's action must be set» прямо в onCreate.
+                .setIntent(
+                    android.content.Intent(this, QuickAddActivity::class.java).apply {
+                        action = android.content.Intent.ACTION_VIEW
+                    },
+                )
+                .build()
+        runCatching { sm.setDynamicShortcuts(listOf(shortcut, quick)) }
+            .onSuccess { Log.i(TAG, "ярлыки «Записать» и «Новая заметка» установлены") }
+            .onFailure { Log.w(TAG, "ярлыки не установлены", it) }
     }
 
     /** Тап по уведомлению ревью: открыть экран ревью и убрать само оповещение. */
