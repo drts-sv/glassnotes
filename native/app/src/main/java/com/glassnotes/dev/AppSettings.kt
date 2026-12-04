@@ -27,6 +27,10 @@ object AppSettings {
     const val THEME = "theme"
     const val DEFAULT_THEME = "auto"
 
+    /** Вид интерфейса: "material" — Material You 3 как в приложениях Pixel, "glass" — стекло. */
+    const val UI_STYLE = "uiStyle"
+    const val DEFAULT_UI_STYLE = "material"
+
     /** Сколько дней хранить выполненные заметки; 0 — хранить всегда (заметка #68). */
     const val DONE_RETENTION_DAYS = "doneRetentionDays"
 
@@ -102,7 +106,14 @@ object AppSettings {
         Design.cardAlpha = int(store, GLASS_ALPHA, DEFAULT_GLASS_ALPHA, 15..95) / 100f
         Design.veil = int(store, APP_VEIL, DEFAULT_APP_VEIL, 0..90) / 100f
         Design.backdropBlur = int(store, BG_BLUR, DEFAULT_BG_BLUR, 0..40).dp
+        Design.applyStyle(uiStyle(store))
         TimeDefaults.load(store)
+    }
+
+    /** Вид интерфейса из базы; неизвестное значение — Material You (вид по умолчанию). */
+    fun uiStyle(store: NotesStore): String {
+        val raw = store.getKv(UI_STYLE)?.trim()?.lowercase()
+        return if (raw == "glass" || raw == "material") raw else DEFAULT_UI_STYLE
     }
 
     /** Режим темы из базы: "auto" (за системой), "dark", "light". */

@@ -1485,7 +1485,7 @@ private fun HeaderCard(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Design.glassRgb.copy(alpha = Design.cardAlpha * 0.75f))
+                .background(Design.groupSurface)
                 .border(1.dp, Design.border, RoundedCornerShape(22.dp)),
     ) {
         // .header-main: поля 0.6rem по бокам, 8px сверху, зазор 7px между элементами.
@@ -1761,7 +1761,7 @@ private fun SearchField(
                 .fillMaxWidth()
                 .padding(top = 8.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Design.glassRgb.copy(alpha = Design.cardAlpha))
+                .background(Design.groupSurface)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1875,11 +1875,9 @@ private fun NoteCard(
     }
 
     val categoryColor = note.categoryIds.firstOrNull()?.let { Categories.colors[it] }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(Design.cardRadius())
 
-    // Парящее стекло: верх плотнее, низ прозрачнее — плитка «играет» на свету.
-    val topAlpha = (Design.cardAlpha + 0.08f).coerceIn(0.05f, 0.98f)
-    val bottomAlpha = (Design.cardAlpha - 0.12f).coerceIn(0.02f, 0.95f)
+    // Фон карточки: в стекле — градиент «парящего» стекла, в Material — поверхность M3.
 
     val progressRight = (offsetX / swipeThreshold).coerceIn(0f, 1f)
     val progressLeft = (-offsetX / swipeThreshold).coerceIn(0f, 1f)
@@ -1980,20 +1978,14 @@ private fun NoteCard(
                     .fillMaxWidth()
                     .offset { IntOffset(offsetX.roundToInt(), 0) }
                     .shadow(
-                        elevation = if (Design.light) 6.dp else 12.dp,
+                        // В Material карточки Pixel лежат почти без тени: тень даёт сама поверхность.
+                        elevation = if (Design.style == "material") 0.dp else if (Design.light) 6.dp else 12.dp,
                         shape = shape,
                         clip = false,
                         ambientColor = Color.Black.copy(alpha = 0.40f),
                         spotColor = Color.Black.copy(alpha = 0.50f),
                     ).clip(shape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Design.glassRgb.copy(alpha = topAlpha),
-                                Design.glassRgb.copy(alpha = bottomAlpha),
-                            ),
-                        ),
-                    ).then(
+                    .background(Design.cardBrush()).then(
                         if (categoryColor != null) {
                             // «Разработка» — синий #4D6BFE: при 0.14/0.18 на стекле он почти не
                             // читается (в отличие от красного «Важного»), поэтому у dev плотнее.

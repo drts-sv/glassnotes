@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,32 @@ class MainActivity : ComponentActivity() {
         recordSignal.intValue++
         intent.removeExtra("record")
         Log.i(TAG, "быстрый вызов записи: открываю экран записи")
+    }
+
+    /**
+     * Тема Compose. В виде Material You схема собирается из обоев (`M3.scheme`), поэтому Switch,
+     * TextField, ripple и плашки выглядят как в штатных приложениях Pixel. Стеклянный вид
+     * задаёт цвета сам — тема ему нужна только базовая.
+     */
+    @Composable
+    private fun GlassTheme(content: @Composable () -> Unit) {
+        val scheme =
+            androidx.compose.runtime.remember(Design.light, Design.style) {
+                if (Design.style == "material") M3.scheme(this, dark = !Design.light) else null
+            }
+        if (scheme == null) {
+            MaterialTheme(
+                colorScheme =
+                    darkColorScheme(
+                        primary = Color(0xFF8AB4F8),
+                        surface = Color(0xFF17181C),
+                        background = Color(0xFF101114),
+                    ),
+                content = content,
+            )
+            return
+        }
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 
     /** Ярлык «Записать» на долгом нажатии иконки: то же, что плитка шторки. */
@@ -162,6 +189,8 @@ class MainActivity : ComponentActivity() {
         // времена периодов дня, разбор фразы и число потоков распознавания.
         runCatching {
             val settingsStore = NotesStore(applicationContext)
+            // Контекст нужен геттерам палитры Material You: цвета берутся из обоев системы.
+            Design.attach(applicationContext)
             AppSettings.applyAll(settingsStore)
             // Тема: "auto" идёт за системной настройкой Android — ставим до первого кадра.
             Design.setTheme(
@@ -181,6 +210,18 @@ class MainActivity : ComponentActivity() {
                         android.content.res.Configuration.UI_MODE_NIGHT_YES,
                 )
             }
+            // Диагностика: --es style_test material|glass — выставить вид и запомнить выбор.
+            intent?.getStringExtra("style_test")?.let { mode ->
+                settingsStore.setKv(AppSettings.UI_STYLE, if (mode == "glass") "glass" else "material")
+                Design.applyStyle(mode)
+            }
+            Log.i(
+                TAG,
+                "вид интерфейса: %s, primary %s".format(
+                    Design.style,
+                    Design.m3()?.primary?.let { "#%08X".format((it.value shr 32).toInt()) } ?: "нет схемы",
+                ),
+            )
             Log.i(
                 TAG,
                 "настройки загружены: стекло %.2f, затемнение %.2f, тема %s (%s)".format(
@@ -739,15 +780,9 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(
-                colorScheme =
-                    darkColorScheme(
-                        primary = Color(0xFF8AB4F8),
-                        surface = Color(0xFF17181C),
-                        background = Color(0xFF101114),
-                    ),
-            ) {
-                val accent = remember { systemAccent(applicationContext) }
+            GlassTheme {
+                // Акцент пересчитывается при смене вида: в Material он приходит из схемы обоев.
+                val accent = remember(Design.style, Design.light) { systemAccent(applicationContext) }
                 val store = remember { NotesStore(applicationContext) }
                 val uiContext = LocalContext.current
                 // Резервная копия: системный диалог «сохранить как», без своих файловых диалогов.

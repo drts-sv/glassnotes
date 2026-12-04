@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,8 @@ fun SettingsScreen(
     // Тема: "auto" — за системой (isSystemInDarkTheme), иначе явный выбор.
     val systemDark = isSystemInDarkTheme()
     var themeMode by remember { mutableStateOf(AppSettings.themeMode(store)) }
+    // Вид интерфейса: "material" — Material You как в приложениях Pixel, "glass" — стекло.
+    var uiStyle by remember { mutableStateOf(AppSettings.uiStyle(store)) }
 
     // График записи: числа по умолчанию — из боевого (шкала 65 дБ, порог 0.11, кривая 0.54).
     var dbWindow by remember { mutableFloatStateOf(store.getKv("dbWindow")?.toFloatOrNull() ?: 65f) }
@@ -704,8 +707,31 @@ fun SettingsScreen(
                         }
                     }
 
-                    // ---------- 🎨 Тема и стекло ----------
-                    SettingsGroup("🎨 Тема и стекло", null, openTheme, { openTheme = !openTheme }) {
+                    // ---------- 🎨 Оформление ----------
+                    SettingsGroup(
+                        "🎨 Оформление",
+                        if (uiStyle == "material") "Material You" else "Стекло",
+                        openTheme,
+                        { openTheme = !openTheme },
+                    ) {
+                        // Два вида: Material You 3 (как штатные приложения Pixel) и прежнее стекло.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Tile("🎨 Material You", uiStyle == "material", accent, Modifier.weight(1f)) {
+                                uiStyle = "material"
+                                store.setKv(AppSettings.UI_STYLE, "material")
+                                Design.applyStyle("material")
+                            }
+                            Tile("🪟 Стекло", uiStyle == "glass", accent, Modifier.weight(1f)) {
+                                uiStyle = "glass"
+                                store.setKv(AppSettings.UI_STYLE, "glass")
+                                Design.applyStyle("glass")
+                            }
+                        }
+                        // Плотность и размытие стекла в Material-виде ничего не меняют — не показываем.
+                        if (uiStyle != "material") {
                         SliderRow("Плотность стекла", glass, 15f..95f, 15, "%d%%".format(glass.roundToInt()), accent, { glass = it }) {
                             store.setKv(AppSettings.GLASS_ALPHA, glass.roundToInt().toString())
                             Design.cardAlpha = glass / 100f
@@ -717,6 +743,7 @@ fun SettingsScreen(
                         SliderRow("Размытие фона (стекло)", blur, 0f..40f, 19, "%dpx".format(blur.roundToInt()), accent, { blur = it }) {
                             store.setKv(AppSettings.BG_BLUR, blur.roundToInt().toString())
                             Design.backdropBlur = blur.roundToInt().dp
+                        }
                         }
                         // Светлая/тёмная тема — как в боевом приложении: выбор из трёх плиток,
                         // «как в системе» идёт за настройкой Android.
@@ -994,7 +1021,10 @@ private fun GroupTitle(text: String) {
     )
 }
 
-/** Раздел настроек: заголовок-аккордеон с текущим значением справа и шевроном. */
+/**
+ * Раздел настроек — карточка-аккордеон, как в CallScribe: заголовок с текущим состоянием всегда
+ * виден, содержимое раскрывается тапом внутри той же плашки (18 dp, поверхность M3).
+ */
 @Composable
 private fun SettingsGroup(
     title: String,
@@ -1004,38 +1034,52 @@ private fun SettingsGroup(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
-    Column {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Design.groupSurface)
+                .border(1.dp, Design.border, RoundedCornerShape(18.dp)),
+    ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Design.tint(0.06f))
-                    .border(1.dp, Design.border, RoundedCornerShape(14.dp))
                     .clickable {
                         Haptics.tick(view)
                         onToggle()
-                    }.padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                    }.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                color = Design.labelSoft,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = Design.textPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 if (value != null) {
-                    Text(text = value, color = Design.textSecondary, fontSize = 12.5.sp)
-                    Spacer(Modifier.size(6.dp))
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = value,
+                        color = if (open) Design.labelDim else Design.labelSoft,
+                        fontSize = 11.sp,
+                        maxLines = if (open) 3 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(text = if (open) "▾" else "▸", color = Design.textSecondary.copy(alpha = 0.7f), fontSize = 13.sp)
             }
+            Spacer(Modifier.size(10.dp))
+            Text(
+                text = if (open) "▾" else "▸",
+                color = Design.textSecondary.copy(alpha = 0.7f),
+                fontSize = 13.sp,
+            )
         }
         if (open) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content()
@@ -1133,10 +1177,10 @@ private fun GlyphTile(
             Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (active) accent.copy(alpha = 0.12f) else Design.surfaceSoft)
+                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
                 .border(
                     1.dp,
-                    if (active) accent.copy(alpha = 0.25f) else Design.border,
+                    if (active) Design.selectedBorder(accent) else Design.border,
                     RoundedCornerShape(14.dp),
                 ).clickable {
                     Haptics.tick(view)
@@ -1146,7 +1190,7 @@ private fun GlyphTile(
     ) {
         Text(
             text = glyph,
-            color = if (active) Design.textPrimary else Design.textSecondary.copy(alpha = 0.85f),
+            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
             fontSize = 17.sp,
         )
     }
@@ -1166,10 +1210,10 @@ private fun Tile(
         modifier =
             modifier
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (active) accent.copy(alpha = 0.12f) else Design.surfaceSoft)
+                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
                 .border(
                     1.dp,
-                    if (active) accent.copy(alpha = 0.25f) else Design.border,
+                    if (active) Design.selectedBorder(accent) else Design.border,
                     RoundedCornerShape(16.dp),
                 ).clickable {
                     Haptics.tick(view)
@@ -1179,7 +1223,7 @@ private fun Tile(
     ) {
         Text(
             text = label,
-            color = if (active) Design.textPrimary else Design.textSecondary.copy(alpha = 0.6f),
+            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.6f),
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
         )

@@ -64,7 +64,8 @@ fun GlassPanel(
         // содержимое под диалогом, а системный — размывает.
         DisposableEffect(view) {
             val window = (view.parent as? DialogWindowProvider)?.window
-            if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // В виде Material диалог — обычная поверхность M3: блюр под ним был бы чужим приёмом.
+            if (window != null && Design.style != "material" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 val px = (BLUR_DP * view.resources.displayMetrics.density).toInt()
                 window.setBackgroundBlurRadius(px)
@@ -90,9 +91,19 @@ fun GlassPanel(
                         .fillMaxWidth(PANEL_WIDTH)
                         .wrapContentHeight()
                         .heightIn(max = limit)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Design.glassRgb.copy(alpha = 0.96f))
-                        .border(1.dp, Design.border, RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(if (Design.style == "material") 28.dp else 26.dp))
+                        .background(
+                            if (Design.style == "material") {
+                                Design.cardSurface
+                            } else {
+                                Design.glassRgb.copy(alpha = 0.96f)
+                            },
+                        )
+                        .border(
+                            1.dp,
+                            Design.border,
+                            RoundedCornerShape(if (Design.style == "material") 28.dp else 26.dp),
+                        )
                         // Тап внутри панели не должен её закрывать.
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

@@ -1,5 +1,6 @@
 package com.glassnotes.dev
 
+import android.app.WallpaperManager
 import android.content.Context
 import android.os.Build
 import android.view.ViewGroup
@@ -7,6 +8,7 @@ import android.widget.ImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,11 +23,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.app.WallpaperManager
 
 /**
  * Значения взяты из боевого приложения (`index.html`, `ThemeBridge.java`), а не придуманы:
  * дизайн переносится числами, иначе он «похож», но не тот.
+ *
+ * Два вида: `glass` — стекло GlasNote (как было), `material` — Material You 3, как в штатных
+ * приложениях Pixel: цвета берутся из обоев, карточки — обычные M3-поверхности. Экраны о виде
+ * не знают, имена цветов те же.
  */
 object Design {
     /**
@@ -39,6 +44,44 @@ object Design {
     /** Режим из настроек: "auto" | "dark" | "light" — храним как есть, чтобы показать выбор. */
     var themeMode by mutableStateOf("auto")
         private set
+
+    /** Вид интерфейса: "glass" — стекло GlasNote, "material" — Material You 3. */
+    var style by mutableStateOf("material")
+        private set
+
+    private var app: Context? = null
+    private var palette: ColorScheme? = null
+    private var paletteKey = ""
+
+    /** Контекст нужен для системной палитры: геттеры цветов не композиция и контекста не имеют. */
+    fun attach(context: Context) {
+        app = context.applicationContext
+    }
+
+    fun applyStyle(mode: String) {
+        style = if (mode == "glass") "glass" else "material"
+    }
+
+    /** Схема Material 3; пересчитывается только при смене светлоты, а не на каждый кадр. */
+    fun m3(): ColorScheme? {
+        val context = app ?: return null
+        val key = if (light) "light" else "dark"
+        palette?.let { if (paletteKey == key) return it }
+        val made = M3.scheme(context, dark = !light)
+        palette = made
+        paletteKey = key
+        return made
+    }
+
+    /** Цвет в текущем стиле: стекло (тёмный/светлый) или Material 3. */
+    private fun pick(
+        glassDark: Color,
+        glassLight: Color,
+        fromM3: (ColorScheme) -> Color,
+    ): Color {
+        if (style == "material") m3()?.let { return fromM3(it) }
+        return if (light) glassLight else glassDark
+    }
 
     /** Переключить тему: auto идёт за системой (isSystemInDarkTheme). */
     fun setTheme(
@@ -54,9 +97,9 @@ object Design {
             }
     }
 
-    /** --glass-rgb: 28 30 42 (тёмная) / 252 253 255 (светлая). */
+    /** --glass-rgb: 28 30 42 (тёмная) / 252 253 255 (светлая); в Material — surface. */
     val glassRgb: Color
-        get() = if (light) Color(0xFFFCFDFF) else Color(0xFF13151D)
+        get() = pick(Color(0xFF13151D), Color(0xFFFCFDFF)) { it.surface }
 
     /**
      * --card-alpha. Именно состояние, а не обычная переменная: раньше ползунок менял число,
@@ -71,34 +114,36 @@ object Design {
     /** --bg-blur: 14px */
     var backdropBlur by mutableStateOf(14.dp)
 
-    /** --surface-border / --glass-border */
+    /** --surface-border / --glass-border; в Material — контур схемы. */
     val border: Color
-        get() = if (light) Color(0x1A000000) else Color(0x1AFFFFFF)
+        get() = pick(Color(0x1AFFFFFF), Color(0x1A000000)) { it.outlineVariant }
 
     /** Верхняя светлая кромка «парящего» стекла. */
     val highlight: Color
-        get() = if (light) Color(0xB3FFFFFF) else Color(0x33FFFFFF)
+        get() = pick(Color(0x33FFFFFF), Color(0xB3FFFFFF)) { it.surfaceVariant }
 
     /**
      * Мягкая подложка/разделитель под тему: на тёмном стекле — белая, в светлой теме — чёрная.
      * Без этого плитки настроек в светлой теме становились невидимыми (белое на белом).
      */
-    fun tint(alpha: Float): Color = if (light) Color.Black.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
+    fun tint(alpha: Float): Color =
+        pick(Color.White.copy(alpha = alpha), Color.Black.copy(alpha = alpha)) {
+            it.onSurface.copy(alpha = alpha * 0.5f)
+        }
 
     /**
      * Фон приложения — тот же вертикальный градиент, что за списком. Нужен экранам, которые
      * открываются поверх (утреннее ревью на весь экран): иначе композиция «экран в экране»
      * выглядит как всплывающая карточка, а не как отдельный экран.
      */
-    fun appBackground(): androidx.compose.ui.graphics.Brush =
-        if (light) {
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(Color(0xFFE8EDF5), Color(0xFFD0D8E8)),
-            )
+    fun appBackground(): Brush =
+        if (style == "material") {
+            val base = m3()?.background ?: Color(0xFF101114)
+            Brush.verticalGradient(listOf(base, base))
+        } else if (light) {
+            Brush.verticalGradient(listOf(Color(0xFFE8EDF5), Color(0xFFD0D8E8)))
         } else {
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(Color(0xFF192337), Color(0xFF0A0C12)),
-            )
+            Brush.verticalGradient(listOf(Color(0xFF192337), Color(0xFF0A0C12)))
         }
 
     /**
@@ -106,21 +151,33 @@ object Design {
      * Белые 6 % в светлой теме невидимы — там это затемнение (аудит светлой темы, 12.11.2026).
      */
     val surfaceSoft: Color
-        get() = if (light) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f)
+        get() = pick(Color.White.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.05f)) { it.surfaceVariant }
+
+    /**
+     * Фон карточки: в стекле — стекло с плотностью [cardAlpha], в Material — поверхность M3
+     * (как карточки в CallScribe и штатных приложениях Pixel).
+     */
+    val cardSurface: Color
+        get() =
+            pick(glassRgb.copy(alpha = cardAlpha), glassRgb.copy(alpha = cardAlpha)) {
+                it.surfaceContainerHigh
+            }
 
     /** Заголовок сворачиваемой группы (было «белый 0.75»): в светлой теме — тёмный. */
     val labelSoft: Color
-        get() = if (light) Color(0xFF1A1C2C).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.75f)
+        get() = pick(Color.White.copy(alpha = 0.75f), Color(0xFF1A1C2C).copy(alpha = 0.78f)) { it.onSurfaceVariant }
 
     /** Мелкая приглушённая подпись-капс (было «белый 0.3»): в светлой теме — тёмный. */
     val labelDim: Color
-        get() = if (light) Color(0xFF1A1C2C).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.30f)
+        get() = pick(Color.White.copy(alpha = 0.30f), Color(0xFF1A1C2C).copy(alpha = 0.55f)) {
+            it.onSurfaceVariant.copy(alpha = 0.80f)
+        }
 
     /** --text-primary / --text-secondary */
     val textPrimary: Color
-        get() = if (light) Color(0xFF1A1C2C) else Color.White
+        get() = pick(Color.White, Color(0xFF1A1C2C)) { it.onSurface }
     val textSecondary: Color
-        get() = if (light) Color(0xFF2C3E66) else Color(0xE6E6EBFF)
+        get() = pick(Color(0xE6E6EBFF), Color(0xFF2C3E66)) { it.onSurfaceVariant }
 
     /**
      * Текст поверх цветной плашки (бейдж категории, активный чип). В светлой теме белый
@@ -129,14 +186,17 @@ object Design {
     val chipText: Color
         get() = if (light) Color(0xFF1A1C2C) else Color.White
 
-    /** --accent: #007aff (переопределяется палитрой системы) */
-    val accentDefault = Color(0xFF007AFF)
+    /** --accent: #007aff (в Material — primary схемы). */
+    val accentDefault: Color
+        get() = pick(Color(0xFF007AFF), Color(0xFF007AFF)) { it.primary }
 
-    /** --tab-done-color: #34c759 */
-    val done = Color(0xFF34C759)
+    /** --tab-done-color: #34c759 (в Material — tertiary схемы). */
+    val done: Color
+        get() = Color(0xFF34C759)
 
     /** цвет кнопки «Стоп»: border rgba(255,59,48,0.4), background rgba(255,59,48,0.15) */
-    val stopRed = Color(0xFFFF3B30)
+    val stopRed: Color
+        get() = pick(Color(0xFFFF3B30), Color(0xFFFF3B30)) { it.error }
 
     // ---- размеры (CSS px) ----
     /** padding у .glass-app: 0.35rem сверху + инсет, 0.8rem по бокам, 0.4rem снизу */
@@ -168,13 +228,77 @@ object Design {
     const val glowAlphaRange = 0.14f
     val glowRadiusMin = 10.dp
     val glowRadiusMax = 40.dp
+
+    /**
+     * Подложка групп и полей (шапка списка, строка поиска, карточки настроек): в Material —
+     * поверхность M3, в стекле — прежняя лёгкая вуаль 6 %.
+     */
+    val groupSurface: Color
+        get() = pick(tint(0.06f), tint(0.06f)) { it.surfaceContainerHigh }
+
+    /** Фон выбранной плитки: в Material — secondaryContainer, в стекле — акцент 12 %. */
+    fun selectedFill(accent: Color): Color =
+        pick(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.12f)) { it.secondaryContainer }
+
+    /** Текст на выбранной плитке: в Material — onSecondaryContainer. */
+    fun selectedText(accent: Color): Color =
+        pick(Design.textPrimary, Design.textPrimary) { it.onSecondaryContainer }
+
+    /** Рамка выбранной плитки: в Material контур не нужен, плашку держит цвет. */
+    fun selectedBorder(accent: Color): Color =
+        pick(accent.copy(alpha = 0.25f), accent.copy(alpha = 0.25f)) { Color.Transparent }
+
+    /** Скругление карточки: в Material — 18 dp как в CallScribe, в стекле — прежние 14 dp. */
+    fun cardRadius(): Dp = if (style == "material") 18.dp else 14.dp
+
+    /**
+     * Фон карточки списка. В стекле — градиент «парящего» стекла (верх плотнее, низ прозрачнее),
+     * в Material — ровная поверхность M3, как карточки в CallScribe и приложениях Pixel.
+     */
+    fun cardBrush(): Brush =
+        if (style == "material") {
+            Brush.verticalGradient(listOf(cardSurface, cardSurface))
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    glassRgb.copy(alpha = (cardAlpha + 0.08f).coerceIn(0.05f, 0.98f)),
+                    glassRgb.copy(alpha = (cardAlpha - 0.12f).coerceIn(0.02f, 0.95f)),
+                ),
+            )
+        }
+
+    /**
+     * Заливка главной кнопки. `systemAccent` берёт system_accent1_200 — в тёмной теме Material You
+     * это светлый пастельный тон: плашка выходила почти белой, да ещё и с белой подписью, то есть
+     * кнопка просто не читалась. Светлый акцент плавно темнеем по оттенку до средней яркости.
+     */
+    fun accentFill(accent: Color): Color {
+        val r = accent.red
+        val g = accent.green
+        val b = accent.blue
+        val chroma = maxOf(r, g, b) - minOf(r, g, b)
+        // Акцент из обоев бывает почти серым (accent1_200 в тёмной теме — пастель без цвета):
+        // такая плашка читается как «серая кнопка». Для заливки берём брендовый синий.
+        val base = if (chroma < 0.08f) Design.accentDefault else accent
+        val luminance = 0.299f * base.red + 0.587f * base.green + 0.114f * base.blue
+        // Белая подпись нужна контраст ≥3:1 — это яркость плашки около 0,22.
+        if (luminance <= 0.24f) return base
+        val k = 0.24f / luminance
+        return Color(base.red * k, base.green * k, base.blue * k, base.alpha)
+    }
 }
 
 /**
  * Акцент из системной палитры — та же логика, что в `ThemeBridge` боевого приложения:
  * `system_accent1_200`, иначе `system_accent1_500`; на Android < 12 палитры нет.
+ *
+ * В виде Material акцент берём из схемы M3 (`primary`) — тогда кнопки и чипы совпадают
+ * с остальными приложениями Pixel, а не с брендовым синим.
  */
 fun systemAccent(context: Context): Color {
+    if (Design.style == "material") {
+        Design.m3()?.let { return it.primary }
+    }
     if (Build.VERSION.SDK_INT < 31) return Design.accentDefault
     val value = firstColor(context, "system_accent1_200", "system_accent1_500")
     return if (value != 0) Color(value) else Design.accentDefault
@@ -204,8 +328,8 @@ private fun firstColor(
 
 /**
  * Фон приложения: обои пользователя с размытием + матирование, как `backdrop-filter` в боевом
- * приложении. Если системные обои недоступны (или Android < 12, где нет `Modifier.blur`),
- * остаётся тот же градиент, что на скриншотах приложения.
+ * приложении. В виде Material — ровный фон схемы: обои с размытием в обычном приложении Pixel
+ * читались бы как чужой фон.
  */
 @Composable
 fun GlassBackdrop() {
@@ -213,6 +337,10 @@ fun GlassBackdrop() {
     val wallpaper = remember { runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull() }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (Design.style == "material") {
+            Box(modifier = Modifier.fillMaxSize().background(Design.glassRgb))
+            return@Box
+        }
         if (Design.light) {
             // body.light: --bg-start #e8edf5, --bg-end #d0d8e8 — обои в светлой теме не показываем,
             // иначе тёмный текст на фотографии нечитаем.
