@@ -1056,7 +1056,9 @@ fun NotesScreen(
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = Design.padSide, end = Design.padSide, top = Design.padTop),
+                    // Карточки-строки идут во всю ширину экрана (как список записей в CallScribe),
+                    // поэтому боковые поля живут внутри шапки и заголовков, а не у колонки.
+                    .padding(top = Design.padTop),
         ) {
         HeaderCard(
             notes = notes,
@@ -1111,7 +1113,9 @@ fun NotesScreen(
                 modifier = Modifier.fillMaxSize(),
                 // Нижний отступ больше: под списком стоит кнопка микрофона.
                 contentPadding = PaddingValues(bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                // Material: строки вплотную, разделитель — 1 dp фона (как разделитель в CallScribe).
+                verticalArrangement =
+                    Arrangement.spacedBy(if (Design.style == "material") 1.dp else 8.dp),
             ) {
                 // Раздел «Разработка» — не отдельная вкладка, а последний блок списка «Активные»
                 // (просьба владельца 12.11.2026): все заметки категории dev собраны в нём,
@@ -1140,7 +1144,13 @@ fun NotesScreen(
                                 },
                             color = Design.textSecondary.copy(alpha = 0.85f),
                             fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            modifier =
+                                Modifier.padding(
+                                    start = Design.padSide,
+                                    end = Design.padSide,
+                                    top = 10.dp,
+                                    bottom = 2.dp,
+                                ),
                         )
                     }
                     items(group, key = { it.id }) { note ->
@@ -1484,6 +1494,7 @@ private fun HeaderCard(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .padding(horizontal = Design.padSide)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Design.groupSurface)
                 .border(1.dp, Design.border, RoundedCornerShape(22.dp)),
@@ -1759,7 +1770,7 @@ private fun SearchField(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
+                .padding(start = Design.padSide, end = Design.padSide, top = 8.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Design.groupSurface)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1875,7 +1886,8 @@ private fun NoteCard(
     }
 
     val categoryColor = note.categoryIds.firstOrNull()?.let { Categories.colors[it] }
-    val shape = RoundedCornerShape(Design.cardRadius())
+    // В Material строка идёт от края до края (вид списка CallScribe): скругления и рамки нет.
+    val shape = if (Design.style == "material") RoundedCornerShape(0.dp) else RoundedCornerShape(Design.cardRadius())
 
     // Фон карточки: в стекле — градиент «парящего» стекла, в Material — поверхность M3.
 
@@ -1999,10 +2011,16 @@ private fun NoteCard(
                         } else {
                             Modifier
                         },
-                    ).border(
-                        1.dp,
-                        Brush.verticalGradient(listOf(Design.highlight, Design.border)),
-                        shape,
+                    ).then(
+                        if (Design.style == "material") {
+                            Modifier
+                        } else {
+                            Modifier.border(
+                                1.dp,
+                                Brush.verticalGradient(listOf(Design.highlight, Design.border)),
+                                shape,
+                            )
+                        },
                     ).pointerInput(note.id) {
                         detectHorizontalDragGestures(
                             onDragStart = {

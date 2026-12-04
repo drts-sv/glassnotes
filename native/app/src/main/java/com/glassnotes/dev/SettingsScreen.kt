@@ -714,22 +714,53 @@ fun SettingsScreen(
                         openTheme,
                         { openTheme = !openTheme },
                     ) {
-                        // Два вида: Material You 3 (как штатные приложения Pixel) и прежнее стекло.
+                        // Вид и тема — иконками одного размера: пять квадратов 52 dp в одном ряду.
+                        // Подписи ушли в строку состояния под рядом, поэтому кнопки не растягиваются.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Tile("🎨 Material You", uiStyle == "material", accent, Modifier.weight(1f)) {
+                            IconTile("🎨", uiStyle == "material", accent) {
                                 uiStyle = "material"
                                 store.setKv(AppSettings.UI_STYLE, "material")
                                 Design.applyStyle("material")
                             }
-                            Tile("🪟 Стекло", uiStyle == "glass", accent, Modifier.weight(1f)) {
+                            IconTile("🪟", uiStyle == "glass", accent) {
                                 uiStyle = "glass"
                                 store.setKv(AppSettings.UI_STYLE, "glass")
                                 Design.applyStyle("glass")
                             }
+                            Spacer(Modifier.size(10.dp))
+                            IconTile("🌙", themeMode == "dark", accent) {
+                                themeMode = "dark"
+                                store.setKv(AppSettings.THEME, "dark")
+                                Design.setTheme("dark", systemDark)
+                            }
+                            IconTile("☀️", themeMode == "light", accent) {
+                                themeMode = "light"
+                                store.setKv(AppSettings.THEME, "light")
+                                Design.setTheme("light", systemDark)
+                            }
+                            IconTile("⚙", themeMode == "auto", accent) {
+                                themeMode = "auto"
+                                store.setKv(AppSettings.THEME, "auto")
+                                Design.setTheme("auto", systemDark)
+                            }
+                            Spacer(Modifier.weight(1f))
                         }
+                        Text(
+                            text = "Вид: " +
+                                (if (uiStyle == "material") "Material You" else "стекло") +
+                                " · тема: " +
+                                when (themeMode) {
+                                    "dark" -> "тёмная"
+                                    "light" -> "светлая"
+                                    else -> "системная"
+                                },
+                            color = Design.labelSoft,
+                            fontSize = 11.sp,
+                        )
                         // Плотность и размытие стекла в Material-виде ничего не меняют — не показываем.
                         if (uiStyle != "material") {
                         SliderRow("Плотность стекла", glass, 15f..95f, 15, "%d%%".format(glass.roundToInt()), accent, { glass = it }) {
@@ -744,24 +775,6 @@ fun SettingsScreen(
                             store.setKv(AppSettings.BG_BLUR, blur.roundToInt().toString())
                             Design.backdropBlur = blur.roundToInt().dp
                         }
-                        }
-                        // Светлая/тёмная тема — как в боевом приложении: выбор из трёх плиток,
-                        // «как в системе» идёт за настройкой Android.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf(
-                                "dark" to "🌙 Тёмная",
-                                "light" to "☀️ Светлая",
-                                "auto" to "🔄 Системная",
-                            ).forEach { (mode, label) ->
-                                Tile(label, themeMode == mode, accent, Modifier.weight(1f)) {
-                                    themeMode = mode
-                                    store.setKv(AppSettings.THEME, mode)
-                                    Design.setTheme(mode, systemDark)
-                                }
-                            }
                         }
                     }
 
@@ -1230,6 +1243,39 @@ private fun Tile(
     }
 }
 
+
+/** Квадратная кнопка-иконка 52 dp: вид и тема без подписей, все одного размера. */
+@Composable
+private fun IconTile(
+    glyph: String,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val view = LocalView.current
+    Box(
+        modifier =
+            Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
+                .border(
+                    1.dp,
+                    if (active) Design.selectedBorder(accent) else Design.border,
+                    RoundedCornerShape(16.dp),
+                ).clickable {
+                    Haptics.tick(view)
+                    onClick()
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = glyph,
+            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
+            fontSize = 20.sp,
+        )
+    }
+}
 
 /** Мелкие проверки окружения для настроек: сеть в первую очередь. */
 object SettingsScreenHelpers {
