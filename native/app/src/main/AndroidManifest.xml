@@ -56,6 +56,18 @@
             </intent-filter>
         </activity>
 
+        <!-- #195: плитка «Записать» в шторке — запись в один тап. -->
+        <service
+            android:name="com.glassnotes.dev.RecordTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic"
+            android:label="Записать"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Докачка модели в фоне: живёт, пока идёт загрузка, с уведомлением и прогрессом. -->
         <service
             android:name="com.glassnotes.dev.ModelDownloadService"

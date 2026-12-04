@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,10 +65,46 @@ class MainActivity : ComponentActivity() {
      */
     private val reviewSignal = androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** #195: сигнал «открыть запись» — от ярлыка на иконке и от плитки в шторке. */
+    private val recordSignal = androidx.compose.runtime.mutableIntStateOf(0)
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleReviewIntent(intent)
+        handleRecordIntent(intent)
+    }
+
+    /**
+     * #195: быстрый вызов записи. Ярлык и плитка шторки присылают extra `record`; если приложение
+     * уже открыто, extra не доходит через onCreate — поэтому отдельный сигнал для Compose.
+     */
+    private fun handleRecordIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("record", false) != true) return
+        recordSignal.intValue++
+        intent.removeExtra("record")
+        Log.i(TAG, "быстрый вызов записи: открываю экран записи")
+    }
+
+    /** Ярлык «Записать» на долгом нажатии иконки: то же, что плитка шторки. */
+    private fun installRecordShortcut() {
+        val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+        val intent =
+            android.content.Intent(this, MainActivity::class.java).apply {
+                action = android.content.Intent.ACTION_VIEW
+                data = android.net.Uri.parse("glasnote://record")
+                putExtra("record", true)
+            }
+        val shortcut =
+            android.content.pm.ShortcutInfo.Builder(this, "record")
+                .setShortLabel("Записать")
+                .setLongLabel("Записать заметку голосом")
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_mic))
+                .setIntent(intent)
+                .build()
+        runCatching { sm.setDynamicShortcuts(listOf(shortcut)) }
+            .onSuccess { Log.i(TAG, "ярлык «Записать» установлен") }
+            .onFailure { Log.w(TAG, "ярлык «Записать» не установлен", it) }
     }
 
     /** Тап по уведомлению ревью: открыть экран ревью и убрать само оповещение. */
@@ -101,7 +138,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleReviewIntent(intent)
+        handleRecordIntent(intent)
         handleModelTestIntent()
+        installRecordShortcut()
 
         // Полноэкранно, но строка состояния остаётся: прячем только панель навигации,
         // вернуть её можно свайпом от края.
@@ -315,6 +354,36 @@ class MainActivity : ComponentActivity() {
             val id = store.add("Проверка напоминания", "work", at, false)
             Reminders.schedule(applicationContext, id, at, "Проверка напоминания", "work", false)
             Log.i(TAG, "remind_test: заметка #%d, напоминание через 20 с".format(id))
+        }
+
+        if (intent?.getBooleanExtra("remind_early_test", false) == true) {
+            // #180: срок завтра в 15:00 (рабочий период) — должен появиться и «через час».
+            val cal =
+                java.util.Calendar.getInstance().apply {
+                    add(java.util.Calendar.DAY_OF_MONTH, 1)
+                    set(java.util.Calendar.HOUR_OF_DAY, 15)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }
+            while (cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SATURDAY ||
+                cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY
+            ) {
+                cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            }
+            val at = cal.timeInMillis
+            // В боевую базу ничего не пишем: проверяется только постановка будильников.
+            val id = 9_000_001L
+            Reminders.schedule(applicationContext, id, at, "Проверка раннего напоминания", "work", false)
+            Log.i(TAG, "remind_early_test: заметка #%d на %s".format(id, at))
+        }
+
+        if (intent?.getBooleanExtra("remind_early_soon", false) == true) {
+            // #180 вживую: срок через час + 25 с, значит раннее «через час» придёт через 25 с.
+            // Раннее ставится только если до срока больше часа + запас, поэтому +2 минуты.
+            val at = System.currentTimeMillis() + 60 * 60 * 1000L + 120_000L
+            Reminders.schedule(applicationContext, 9_000_002L, at, "Проверка «через час»", "work", false)
+            Log.i(TAG, "remind_early_soon: срок через час + 25 с, ждём раннее уведомление")
         }
 
         if (intent?.getBooleanExtra("date_test", false) == true) {
@@ -716,6 +785,10 @@ class MainActivity : ComponentActivity() {
                 // а запись открывается кнопкой микрофона в правом нижнем углу.
                 var recordingOpen by remember {
                     mutableStateOf(intent?.getBooleanExtra("record", false) == true)
+                }
+                // #195: ярлык/плитка при уже открытом приложении.
+                LaunchedEffect(recordSignal.intValue) {
+                    if (recordSignal.intValue > 0) recordingOpen = true
                 }
                 // Первый запуск: экран настройки (разрешения + модель). Флаг в kv, показывается
                 // один раз. На уже настроенном телефоне шаги сразу помечены «разрешено».

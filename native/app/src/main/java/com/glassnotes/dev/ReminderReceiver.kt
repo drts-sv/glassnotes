@@ -40,7 +40,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
             Reminders.ACTION_DONE -> {
                 NotesStore(context).setStatus(id, "done")
-                Reminders.cancel(context, id)
+                // #180: гасим и основное, и раннее «через час».
+                Reminders.cancelAll(context, id)
                 dismiss(context, id)
                 Log.i(TAG, "напоминание #%d отмечено выполненным".format(id))
             }
@@ -51,7 +52,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 Reminders.scheduleReview(context)
             }
 
-            else -> post(context, id, intent)
+            else -> post(context, id, intent, early = intent.getBooleanExtra(Reminders.EXTRA_EARLY, false))
         }
     }
 
@@ -127,10 +128,12 @@ class ReminderReceiver : BroadcastReceiver() {
         context: Context,
         id: Long,
         intent: Intent,
+        early: Boolean = false,
     ) {
         val text = intent.getStringExtra(Reminders.EXTRA_TEXT).orEmpty().ifBlank { "Напоминание" }
         val category = intent.getStringExtra(Reminders.EXTRA_CATEGORY)
-        val allDay = intent.getBooleanExtra(Reminders.EXTRA_ALL_DAY, false)
+        // Раннее предупреждение никогда не бывает «на весь день».
+        val allDay = !early && intent.getBooleanExtra(Reminders.EXTRA_ALL_DAY, false)
         Reminders.ensureChannel(context)
 
         val open =
@@ -142,7 +145,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val builder =
             NotificationCompat.Builder(context, Reminders.CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(if (allDay) "Дело на весь день" else "Напоминание")
+                .setContentTitle(
+                    when {
+                        early -> "Через час"
+                        allDay -> "Дело на весь день"
+                        else -> "Напоминание"
+                    },
+                )
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 // Цвет категории: красит маленькую иконку и имя приложения.
@@ -163,11 +172,14 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         builder.addAction(0, "Выполнено", action(context, Reminders.ACTION_DONE, id, text, category))
 
+        // У раннего свой номер, иначе оно затёрло бы карточку основного напоминания.
+        val notificationId = if (early) (5000 + id).toInt() else id.toInt()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-            .notify(id.toInt(), builder.build())
+            .notify(notificationId, builder.build())
         Log.i(
             TAG,
-            "напоминание #%d показано: категория %s, цвет #%06X, текст «%s»".format(
+            (if (early) "раннее напоминание #%d (через час) показано: категория %s, цвет #%06X, текст «%s»" else
+                "напоминание #%d показано: категория %s, цвет #%06X, текст «%s»").format(
                 id,
                 category ?: "нет",
                 Categories.androidColor(category) and 0xFFFFFF,

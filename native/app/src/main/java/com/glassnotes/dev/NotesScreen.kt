@@ -183,6 +183,9 @@ fun NotesScreen(
     // #84/#148: контакт в редакторе. Сняли крестиком — больше не ищем автоматически.
     var editContact by remember { mutableStateOf<NoteContact?>(null) }
     var editContactDropped by remember { mutableStateOf(false) }
+    // #189: «нажатии удаляет, но это непонятно» — снятый контакт запоминаем,
+    // чтобы под полем появилась строка «Контакт откреплён · вернуть».
+    var droppedContact by remember { mutableStateOf<NoteContact?>(null) }
 
     // #84: в редакторе тап по контакту открывает свой выбор из книги. Системный ACTION_PICK
     // каждый раз спрашивает «чем открыть» — своя книга этого диалога не даёт вообще.
@@ -217,6 +220,7 @@ fun NotesScreen(
         // сохранения в карточке…» подтягивала «Анастасию Кари» (стем «кар»), и редактор
         // открывался с чужим контактом. Прикрепить вручную можно кнопкой ниже.
         editContactDropped = false
+        droppedContact = null
         editContact = n.contact
         editNote = n
     }
@@ -525,11 +529,52 @@ fun NotesScreen(
                             modifier =
                                 Modifier.clickable {
                                     Haptics.tick(screenView)
+                                    droppedContact = editContact
                                     editContact = null
                                     editContactDropped = true
-                                    Log.i("GlasNotesDev", "контакт снят в редакторе заметки #%d".format(note.id))
+                                    Ui.toast(context, "Контакт откреплён — можно вернуть")
+                                    Log.i(
+                                        "GlasNotesDev",
+                                        "контакт %s снят в редакторе заметки #%d".format(c.name, note.id),
+                                    )
                                 }.padding(8.dp),
                         )
+                    }
+                }
+                // #189: снятие контакта видно и отменяется одним тапом.
+                droppedContact?.let { gone ->
+                    if (editContact == null) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Design.tint(0.08f))
+                                    .border(1.dp, Design.border, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = "Контакт откреплён: " + gone.name,
+                                color = Design.textSecondary,
+                                fontSize = 12.5.sp,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "Вернуть",
+                                color = accent,
+                                fontSize = 12.5.sp,
+                                modifier =
+                                    Modifier.clickable {
+                                        Haptics.tick(screenView)
+                                        editContact = gone
+                                        editContactDropped = false
+                                        droppedContact = null
+                                    }.padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                        }
                     }
                 }
                 if (editContact == null) {

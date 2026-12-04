@@ -868,7 +868,7 @@ fun SettingsScreen(
                             lineHeight = 16.sp,
                         )
                         Spacer(Modifier.height(8.dp))
-                        LicenseRow("GlasNote 1.0.33", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
+                        LicenseRow("GlasNote — приложение и движок", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
                         LicenseRow("GigaAM v4 — модель и словарь", "MIT · © GigaChat Team (SaluteDevices)", "https://github.com/salute-developers/GigaAM")
                         LicenseRow("Веса v4 ctc-e2e int8", "MIT · ai-babai", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
                         LicenseRow("Silero VAD", "MIT · © Silero Team", "https://github.com/snakers4/silero-vad")
