@@ -1087,11 +1087,22 @@ fun NotesScreen(
             onTab = { tab = it },
         )
 
+        // Вариант 3: шапка отделена от ленты линией во всю ширину экрана.
+        if (Design.style == "material") {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Design.tint(0.28f)),
+            )
+        }
+
         if (searchOpen) {
             SearchField(query = query, onQuery = { query = it })
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (Design.style == "material") 4.dp else 8.dp))
 
         if (shown.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(top = 32.dp)) {
@@ -1113,9 +1124,10 @@ fun NotesScreen(
                 modifier = Modifier.fillMaxSize(),
                 // Нижний отступ больше: под списком стоит кнопка микрофона.
                 contentPadding = PaddingValues(bottom = 96.dp),
-                // Material: строки вплотную, разделитель — 1 dp фона (как разделитель в CallScribe).
+                // Вариант 3: строки во всю ширину с зазором 4 dp цветом фона — граница читается
+                // на любом экране, без зебры и без линий.
                 verticalArrangement =
-                    Arrangement.spacedBy(if (Design.style == "material") 1.dp else 8.dp),
+                    Arrangement.spacedBy(if (Design.style == "material") 4.dp else 8.dp),
             ) {
                 // Раздел «Разработка» — не отдельная вкладка, а последний блок списка «Активные»
                 // (просьба владельца 12.11.2026): все заметки категории dev собраны в нём,
@@ -1495,9 +1507,18 @@ private fun HeaderCard(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Design.padSide)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Design.groupSurface)
-                .border(1.dp, Design.border, RoundedCornerShape(22.dp)),
+                .then(
+                    // Material: шапка не карточка, а плоская панель на фоне — крупный заголовок
+                    // и линия во всю ширину под ней (стеклянная плашка тут читалась как чужая).
+                    if (Design.style == "material") {
+                        Modifier
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Design.groupSurface)
+                            .border(1.dp, Design.border, RoundedCornerShape(22.dp))
+                    },
+                ),
     ) {
         // .header-main: поля 0.6rem по бокам, 8px сверху, зазор 7px между элементами.
         Row(
@@ -1508,29 +1529,51 @@ private fun HeaderCard(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogoBadge(done = done, total = notes.size, accent = accent)
-            // .title: 1.6rem, 700, межбуквенный -0.3; внутри — счётчик .badge (зазор 10).
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(accent.copy(alpha = 0.2f))
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
-                ) {
+            if (Design.style == "material") {
+                // .header-main в Material: заголовок строчными 26 sp + счётчик подписью.
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = active.toString(),
-                        color = Design.chipText.copy(alpha = 0.82f),
-                        fontSize = 9.6.sp,
+                        text = "Заметки",
+                        color = Design.textPrimary,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.3).sp,
                     )
+                    Text(
+                        text = "$active активных · $done выполнено",
+                        color = Design.textSecondary,
+                        fontSize = 12.sp,
+                    )
+                    if (filterLabel != null) {
+                        Spacer(Modifier.size(6.dp))
+                        FilterBadge(filterLabel, accent, onClearFilter)
+                    }
                 }
-                if (filterLabel != null) {
-                    FilterBadge(filterLabel, accent, onClearFilter)
+            } else {
+                LogoBadge(done = done, total = notes.size, accent = accent)
+                // .title: 1.6rem, 700, межбуквенный -0.3; внутри — счётчик .badge (зазор 10).
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(accent.copy(alpha = 0.2f))
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = active.toString(),
+                            color = Design.chipText.copy(alpha = 0.82f),
+                            fontSize = 9.6.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    if (filterLabel != null) {
+                        FilterBadge(filterLabel, accent, onClearFilter)
+                    }
                 }
             }
             // Порядок кнопок боевого: фильтр → поиск → настройки.
@@ -1565,7 +1608,9 @@ private fun HeaderCard(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp)
-                    .background(Design.glassRgb.copy(alpha = 0.55f)),
+                    .background(
+                        if (Design.style == "material") Design.tint(0.04f) else Design.glassRgb.copy(alpha = 0.55f),
+                    ),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             TabButton("Активные", active, tab == "active", accent, Modifier.weight(1f)) { onTab("active") }
@@ -1630,14 +1675,16 @@ private fun HeaderButton(
     onClick: () -> Unit,
 ) {
     val view = LocalView.current
+    val material = Design.style == "material"
     Box(
         modifier =
             Modifier
-                .size(28.dp)
+                .size(if (material) 40.dp else 28.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Design.tint(if (selected) 0.16f else 0.06f))
-                .border(1.dp, Design.border, RoundedCornerShape(50))
-                .clickable {
+                .background(Design.tint(if (selected) 0.16f else if (material) 0.04f else 0.06f))
+                .then(
+                    if (material) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(50)),
+                ).clickable {
                     Haptics.tick(view)
                     onClick()
                 },
@@ -1647,7 +1694,7 @@ private fun HeaderButton(
             painter = painterResource(icon),
             contentDescription = null,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Design.textPrimary.copy(alpha = 0.9f)),
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(if (material) 20.dp else 16.dp),
         )
     }
 }
