@@ -1539,14 +1539,29 @@ private fun HeaderCard(
                         fontWeight = FontWeight.Medium,
                         letterSpacing = (-0.3).sp,
                     )
-                    Text(
-                        text = "$active активных · $done выполнено",
-                        color = Design.textSecondary,
-                        fontSize = 12.sp,
-                    )
-                    if (filterLabel != null) {
-                        Spacer(Modifier.size(6.dp))
-                        FilterBadge(filterLabel, accent, onClearFilter)
+                    Spacer(Modifier.size(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Чип показывает счётчик только выбранной вкладки: «Активные · 6» / «Выполнено · 27».
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(accent.copy(alpha = 0.18f))
+                                    .padding(horizontal = 11.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = (if (tab == "done") "Выполнено" else "Активные") + " · " + (if (tab == "done") done else active),
+                                color = Design.textPrimary.copy(alpha = 0.9f),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        if (filterLabel != null) {
+                            FilterBadge(filterLabel, accent, onClearFilter)
+                        }
                     }
                 }
             } else {
@@ -1607,7 +1622,7 @@ private fun HeaderCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp)
+                    .padding(top = if (Design.style == "material") 4.dp else 6.dp)
                     .background(
                         if (Design.style == "material") Design.tint(0.04f) else Design.glassRgb.copy(alpha = 0.55f),
                     ),
@@ -1787,14 +1802,14 @@ private fun TabButton(
                 .clickable {
                     Haptics.tick(view)
                     onClick()
-                }.padding(horizontal = 4.dp, vertical = 8.dp),
+                }.padding(horizontal = 4.dp, vertical = if (Design.style == "material") 3.dp else 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
             color = Design.textPrimary,
-            fontSize = 12.16.sp,
+            fontSize = if (Design.style == "material") 12.sp else 12.16.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.width(5.dp))
