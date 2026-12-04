@@ -1,114 +1,72 @@
 package com.glassnotes.dev
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 
 /**
- * Быстрое добавление заметки текстом: отдельное окно без главного экрана.
+ * Быстрая заметка — сразу окно записи голосом, без главного экрана.
  *
  * Входы: ярлык «Новая заметка» на иконке, системное действие CREATE_NOTE,
  * `am start -n com.glassnotes.app/com.glassnotes.dev.QuickAddActivity`.
- * Заметка пишется тем же [NotesStore.add], что и голосовая, поэтому список
- * подхватывает её на возврате (NotesScreen перечитывает базу по ON_RESUME).
+ * Внутри тот же [RecordingScreen] с автостартом записи, что и у ярлыка «Записать»;
+ * после сохранения окно закрывается, главный экран перечитывает базу на ON_RESUME.
  */
 class QuickAddActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = NotesStore(applicationContext)
-        Log.i(TAG, "быстрая заметка: окно открыто")
+        // Настройки и палитра — те же, что у главного экрана, иначе окно выпадало бы из вида.
+        runCatching {
+            val settingsStore = NotesStore(applicationContext)
+            Design.attach(applicationContext)
+            AppSettings.applyAll(settingsStore)
+            Design.setTheme(
+                AppSettings.themeMode(settingsStore),
+                (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES,
+            )
+            Log.i(TAG, "быстрая заметка: окно записи, вид %s".format(Design.style))
+        }
 
         setContent {
-            val scheme = M3.scheme(this, isSystemInDarkTheme())
-            MaterialTheme(colorScheme = scheme) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    var text by remember { mutableStateOf("") }
-                    val focus = remember { FocusRequester() }
-                    // Клавиатура и курсор сразу в поле: одно касание меньше.
-                    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.systemBars)
-                                .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = "Новая заметка",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(focus),
-                            placeholder = { Text("Что записать?") },
-                            shape = RoundedCornerShape(18.dp),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Button(
-                                onClick = {
-                                    val body = text.trim()
-                                    if (body.isEmpty()) {
-                                        finish()
-                                        return@Button
-                                    }
-                                    val id = store.add(body)
-                                    Log.i(TAG, "быстрая заметка: id=$id, символов ${body.length}")
-                                    Ui.toast(this@QuickAddActivity, "Заметка добавлена")
-                                    finish()
-                                },
-                                modifier = Modifier.weight(1f).height(52.dp),
-                            ) {
-                                Text("Сохранить")
-                            }
-                            OutlinedButton(
-                                onClick = { finish() },
-                                modifier = Modifier.width(120.dp).height(52.dp),
-                            ) {
-                                Text("Отмена")
-                            }
-                        }
-                    }
-                }
+            GlassTheme {
+                RecordingScreen(
+                    autoStart = true,
+                    onClose = { finish() },
+                )
             }
         }
+    }
+
+    /** Та же двухрежимная обёртка, что в MainActivity: Material You из обоев или стекло. */
+    @Composable
+    private fun GlassTheme(content: @Composable () -> Unit) {
+        val scheme =
+            remember(Design.light, Design.style) {
+                if (Design.style == "material") M3.scheme(this, dark = !Design.light) else null
+            }
+        if (scheme == null) {
+            MaterialTheme(
+                colorScheme =
+                    darkColorScheme(
+                        primary = Color(0xFF8AB4F8),
+                        surface = Color(0xFF17181C),
+                        background = Color(0xFF101114),
+                    ),
+                content = content,
+            )
+            return
+        }
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 
     companion object {
