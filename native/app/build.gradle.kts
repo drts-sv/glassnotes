@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         // Версии держим честные: прошлые правки версии молча не применились (файл стоял на 0.42-dev),
         // поэтому все отчёты «0.4x-dev» были неверны — сборка на телефоне была одной и той же.
-        versionCode = 1050
-        versionName = "1.0.50"
+        versionCode = 1051
+        versionName = "1.0.51"
 
         // Телефону нужна одна архитектура: библиотека распознавания тянет четыре (arm64, arm32, x86,
         // x86_64) и это ~50 МБ лишнего веса в APK. arm64-v8a хватает для нашего телефона.
@@ -48,11 +48,13 @@ android {
         release {
             // R8: без сжатия APK почти в полтора раза больше нужного — в нём остаются
             // неиспользуемые классы библиотек (dex был 17 МБ против 4-6 МБ после R8).
-            isMinifyEnabled = true
+            // Диагностическая сборка (-Pdbg) минификацию НЕ делает: debuggable-режим и так
+            // отключает оптимизации, а проход R8 занимает ~2,5 минуты впустую.
+            isMinifyEnabled = !project.hasProperty("dbg")
             // -Pdbg=true — только для служебной установки: без debuggable нельзя залить
             // базу через run-as. Данные при обратной установке обычного release сохраняются.
             isDebuggable = project.hasProperty("dbg")
-            isShrinkResources = true
+            isShrinkResources = !project.hasProperty("dbg")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

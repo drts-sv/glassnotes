@@ -17,5 +17,8 @@ android/debug.keystore
 *.keystore
 PLAN.md
 native/PLAN.md
+native/build/
+native/.kotlin/
+native/app/build/
 *.idsig
 .apk
