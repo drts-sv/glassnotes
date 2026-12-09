@@ -22,3 +22,7 @@ native/.kotlin/
 native/app/build/
 *.idsig
 .apk
+
+# python
+__pycache__/
+*.pyc
