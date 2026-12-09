@@ -24,11 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,11 +47,31 @@ import org.json.JSONObject
 private const val SHOPPING_TAG = "GlasNotesDev"
 private const val SHOPPING_DONE_KV = "shopping_done"
 
+/** Собранный ИИ список покупок: переживает перезапуск, чтобы не платить за сборку каждый раз. */
+private const val SHOPPING_AI_KV = "shopping_ai"
+
 /** Один пункт объединённого списка покупок. */
 internal data class ShoppingItem(
     val key: String,
     val text: String,
 )
+
+/** Тексты заметок категории «Покупки» — сырьё для ИИ. */
+internal fun shoppingTexts(store: NotesStore): List<String> {
+    val texts = ArrayList<String>()
+    for (line in store.recent(1000)) {
+        val json = runCatching { JSONObject(line) }.getOrNull() ?: continue
+        val cats = json.optJSONArray("categoryIds") ?: continue
+        var isShopping = false
+        for (i in 0 until cats.length()) {
+            if (cats.optString(i) == "shopping") isShopping = true
+        }
+        if (!isShopping) continue
+        val text = json.optString("text").trim()
+        if (text.length >= 2) texts.add(text)
+    }
+    return texts
+}
 
 /**
  * Пункты покупок из всех активных заметок категории «Покупки».
@@ -61,22 +84,13 @@ internal fun readShoppingItems(store: NotesStore): List<ShoppingItem> {
     val separators = charArrayOf(',', ';', '·', '•', '\n', '\r')
     val result = ArrayList<ShoppingItem>()
     val seen = HashSet<String>()
-    for (line in store.recent(1000)) {
-        val json = runCatching { JSONObject(line) }.getOrNull() ?: continue
-        // Статус заметки здесь не важен: покупка отмечается чекбоксом на этом экране, а заметку
-        // владелец может закрыть как выполненную — пункты из неё всё равно нужны в магазине.
-        val cats = json.optJSONArray("categoryIds") ?: continue
-        var isShopping = false
-        for (i in 0 until cats.length()) {
-            if (cats.optString(i) == "shopping") isShopping = true
-        }
-        if (!isShopping) continue
-        for (part in json.optString("text").split(*separators)) {
-            val text = part.trim().trim('.', '!', '-', '—')
-            if (text.length < 2) continue
-            val key = text.lowercase()
+    for (text in shoppingTexts(store)) {
+        for (part in text.split(*separators)) {
+            val piece = part.trim().trim('.', '!', '-', '—')
+            if (piece.length < 2) continue
+            val key = piece.lowercase()
             if (!seen.add(key)) continue
-            result.add(ShoppingItem(key, text))
+            result.add(ShoppingItem(key, piece))
         }
     }
     return result
@@ -98,11 +112,34 @@ private fun writeDone(store: NotesStore, keys: Set<String>) {
     store.setKv(SHOPPING_DONE_KV, JSONArray(keys.toList()).toString())
 }
 
+/** Ранее собранный ИИ-список: переживает закрытие окна и перезапуск приложения. */
+internal fun readAiItems(store: NotesStore): List<String> {
+    val raw = store.getKv(SHOPPING_AI_KV)
+    if (raw.isNullOrBlank()) return emptyList()
+    val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+    val result = ArrayList<String>()
+    for (i in 0 until array.length()) {
+        val text = array.optString(i).trim()
+        if (text.isNotEmpty()) result.add(text)
+    }
+    return result
+}
+
+private fun writeAiItems(
+    store: NotesStore,
+    texts: List<String>,
+) {
+    store.setKv(SHOPPING_AI_KV, JSONArray(texts).toString())
+}
+
 /**
  * Экран «Покупки» — открывается корзинкой в заголовке.
  *
  * Отметка пункта не меняет заметки: купленное хранится в kv как список ключей, поэтому список
  * можно сбросить одной кнопкой, а сами записи остаются нетронутыми.
+ *
+ * Кнопка «✨» собирает список заметок категории «Покупки» через DeepSeek — только по нажатию,
+ * результат кладётся в kv и показывается первым, сырые пункты заметок остаются ниже.
  */
 @Composable
 fun ShoppingScreen(
@@ -111,23 +148,72 @@ fun ShoppingScreen(
     onClose: () -> Unit,
 ) {
     val view = LocalView.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<ShoppingItem>>(emptyList()) }
+    var aiItems by remember { mutableStateOf<List<String>>(emptyList()) }
     var done by remember { mutableStateOf<Set<String>>(emptySet()) }
     var reload by remember { mutableIntStateOf(0) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    var aiCost by remember { mutableStateOf("") }
 
     // Перечитываем заметки при открытии и по кнопке «↻»: пока экран открыт, могли записать новую.
     LaunchedEffect(reload) {
         val loaded = withContext(Dispatchers.IO) {
-            readShoppingItems(store) to readDone(store)
+            Triple(readShoppingItems(store), readDone(store), readAiItems(store))
         }
         items = loaded.first
         done = loaded.second
-        Log.i(SHOPPING_TAG, "покупки: пунктов %d, отмечено %d".format(items.size, done.size))
+        aiItems = loaded.third
+        Log.i(SHOPPING_TAG, "покупки: пунктов %d (ИИ %d), отмечено %d".format(items.size, aiItems.size, done.size))
+    }
+
+    // ИИ-пункты сверху, затем сырые из заметок; дубли по названию показываем один раз.
+    val merged = run {
+        val seen = HashSet<String>()
+        val list = ArrayList<ShoppingItem>()
+        for (text in aiItems) {
+            val key = text.lowercase()
+            if (seen.add(key)) list.add(ShoppingItem(key, text))
+        }
+        for (item in items) {
+            if (seen.add(item.key)) list.add(item)
+        }
+        list
     }
 
     // Купленное уходит вниз: в магазине нужен список того, что ещё взять.
-    val ordered = items.sortedBy { done.contains(it.key) }
-    val boughtCount = items.count { done.contains(it.key) }
+    val ordered = merged.sortedBy { done.contains(it.key) }
+    val boughtCount = merged.count { done.contains(it.key) }
+
+    fun collectWithAi() {
+        if (aiBusy) return
+        aiBusy = true
+        aiError = null
+        scope.launch {
+            val key = ApiKeyStore.load(context, DeepSeek.KEY).orEmpty()
+            val texts = withContext(Dispatchers.IO) { shoppingTexts(store) }
+            runCatching { withContext(Dispatchers.IO) { DeepSeek.shopping(key, texts) } }
+                .onSuccess { reply ->
+                    withContext(Dispatchers.IO) { writeAiItems(store, reply.items) }
+                    aiItems = reply.items
+                    aiCost = reply.cost?.money.orEmpty()
+                    Log.i(
+                        SHOPPING_TAG,
+                        "покупки ИИ: пунктов %d из %d заметок%s".format(
+                            reply.items.size,
+                            texts.size,
+                            if (aiCost.isBlank()) "" else ", $aiCost",
+                        ),
+                    )
+                }.onFailure { e ->
+                    aiError = e.message ?: "не получилось собрать список"
+                    Log.w(SHOPPING_TAG, "покупки ИИ: " + aiError)
+                }
+            aiBusy = false
+        }
+    }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -159,10 +245,29 @@ fun ShoppingScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "$boughtCount из ${items.size}",
+                            text = "$boughtCount из ${merged.size}",
                             color = Design.textSecondary,
                             fontSize = 12.sp,
                         )
+                        // ИИ собирает список только по нажатию — не тратит токены сам по себе.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (aiBusy) Design.tint(0.02f) else Design.tint(0.06f))
+                                    .clickable {
+                                        Haptics.tick(view)
+                                        collectWithAi()
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (aiBusy) "…" else "✨",
+                                color = Design.textSecondary,
+                                fontSize = 15.sp,
+                            )
+                        }
                         Box(
                             modifier =
                                 Modifier
@@ -194,10 +299,28 @@ fun ShoppingScreen(
                     }
                 }
 
-                if (items.isEmpty()) {
+                if (aiBusy) {
+                    Text(
+                        text = "Собираю список…",
+                        color = Design.textSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                aiError?.let { message ->
+                    Text(
+                        text = message,
+                        color = Color(0xFFFF6B6B),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+
+                if (merged.isEmpty()) {
                     Text(
                         text = "Список пуст. Запиши покупки голосом с тегом «Покупки» — " +
-                            "перечисляй через запятую, всё попадёт в один список.",
+                            "перечисляй через запятую, всё попадёт в один список. " +
+                            "Кнопка ✨ соберёт и почистит список через ИИ.",
                         color = Design.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(vertical = 16.dp),
@@ -234,7 +357,7 @@ fun ShoppingScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (isDone) {
-                                        Text(text = "✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(text = "✓", color = Design.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Text(
@@ -271,6 +394,15 @@ fun ShoppingScreen(
                             fontWeight = FontWeight.Medium,
                         )
                     }
+                }
+
+                if (aiItems.isNotEmpty() && aiCost.isNotBlank()) {
+                    Text(
+                        text = "Собрано ИИ · $aiCost",
+                        color = Design.textSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }

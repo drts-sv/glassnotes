@@ -71,7 +71,7 @@ fun ContactAvatar(
         ) {
             Text(
                 text = contact.initials,
-                color = Color.White,
+                color = Design.onFill(accent.copy(alpha = 0.9f)),
                 fontSize = (size.value * 0.38f).sp,
                 fontWeight = FontWeight.SemiBold,
             )

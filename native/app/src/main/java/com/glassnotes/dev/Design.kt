@@ -186,6 +186,21 @@ object Design {
     val chipText: Color
         get() = if (light) Color(0xFF1A1C2C) else Color.White
 
+    /**
+     * Текст поверх заливки акцентом. В монохромной палитре Pixel primary почти белый — белый
+     * текст на такой кнопке не читался (баг #212), поэтому цвет считается по яркости заливки.
+     */
+    val onAccent: Color
+        get() = onFill(accentDefault)
+
+    /** Текст поверх произвольной заливки: тёмный на светлой, белый на тёмной. */
+    fun onFill(fill: Color): Color =
+        if (0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue > 0.62f) {
+            Color(0xFF1A1C2C)
+        } else {
+            Color.White
+        }
+
     /** --accent: #007aff (в Material — primary схемы). */
     val accentDefault: Color
         get() = pick(Color(0xFF007AFF), Color(0xFF007AFF)) { it.primary }

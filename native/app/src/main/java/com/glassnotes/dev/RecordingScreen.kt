@@ -1242,7 +1242,7 @@ private fun AskContactOverlay(
                 ) {
                     Text(
                         text = if (single) "Прикрепить" else "Первый",
-                        color = Color.White,
+                        color = Design.onAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )

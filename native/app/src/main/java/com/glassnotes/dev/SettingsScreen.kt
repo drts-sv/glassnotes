@@ -837,7 +837,7 @@ fun SettingsScreen(
                                         }.padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("⬇ Экспорт", color = Color.White, fontSize = 14.4.sp, fontWeight = FontWeight.SemiBold)
+                                Text("⬇ Экспорт", color = Design.onAccent, fontSize = 14.4.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(
                                 modifier =
@@ -1586,7 +1586,7 @@ private fun UpdateGroup(accent: Color) {
                             found != null -> "Скачать и установить %s".format(found.version)
                             else -> "Проверить обновление"
                         },
-                    color = Color.White,
+                    color = Design.onAccent,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 )

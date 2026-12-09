@@ -769,6 +769,14 @@ class MainActivity : ComponentActivity() {
             store.recent(5).forEach { json -> Log.i(TAG, "заметка: $json") }
         }
 
+        // Диагностика: --es mark_done "180,195" — пометить заметки выполненными (без UI).
+        intent?.getStringExtra("mark_done")?.let { raw ->
+            val store = NotesStore(applicationContext)
+            val ids = raw.split(",").mapNotNull { it.trim().toLongOrNull() }
+            for (id in ids) store.setStatus(id, "done")
+            Log.i(TAG, "mark_done: отмечены выполненными " + ids.joinToString(","))
+        }
+
         // Резервная копия без диалогов: выгрузить в файл приложения и прочитать обратно.
         if (intent?.getBooleanExtra("backup_test", false) == true) {
             val store = NotesStore(applicationContext)

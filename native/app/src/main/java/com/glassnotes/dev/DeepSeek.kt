@@ -51,6 +51,54 @@ object DeepSeek {
             "1–3 коротких пункта, каждый с новой строки через «•», по 3–6 слов. " +
             "Без вступлений и без пересказа текста."
 
+    /** Сборка списка покупок из заметок категории «Покупки» — только по кнопке. */
+    const val SYSTEM_SHOPPING =
+        "Ты собираешь список покупок из голосовых заметок. " +
+        "Раздели текст на отдельные товары, каждый — с новой строки. " +
+        "Убери глаголы, обращения, вступления и мусор распознавания речи. " +
+        "Количества и вес сохраняй как сказано: «творог 500 г», «сметана 2 пачки 5%». " +
+        "Одинаковые товары объедини в один пункт, разные не склеивай. " +
+        "Ничего не придумывай: только то, что есть в тексте. " +
+        "Верни только пункты, без нумерации, заголовков, пояснений и кавычек. Не больше 60 строк."
+
+    /** Готовый список покупок и цена запроса. */
+    data class ShoppingReply(val items: List<String>, val cost: Cost? = null)
+
+    /**
+     * Собрать список покупок из текстов заметок. Только по нажатию: каждый вызов платный.
+     * @throws Failure с готовой для показа причиной.
+     */
+    fun shopping(
+        key: String,
+        notes: List<String>,
+    ): ShoppingReply {
+        if (key.trim().isEmpty()) throw Failure("Нет ключа DeepSeek — впишите его в настройках")
+        val body = notes.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n---\n")
+        if (body.isBlank()) throw Failure("Нет заметок с тегом «Покупки» — нечего собирать")
+        val answer = ask(key, SYSTEM_SHOPPING, body, EXPLAIN_TIMEOUT_MS, 800)
+        val items = parseLines(answer.text, maxLines = 60)
+        if (items.isEmpty()) throw Failure("DeepSeek не нашёл покупок в заметках")
+        Log.i(TAG, "покупки ИИ: пунктов %d".format(items.size))
+        return ShoppingReply(items, answer.cost)
+    }
+
+    /** Строки ответа → пункты: снимаем «•», «1)», кавычки, дубли без учёта регистра. */
+    private fun parseLines(
+        answer: String,
+        maxLines: Int,
+    ): List<String> {
+        val seen = HashSet<String>()
+        val marker = Regex("^[ \t]*([-*•·]|[0-9]{1,2}[).:])[ \t]*")
+        return answer.replace("\r\n", "\n").lines()
+            .map { line ->
+                marker.replace(line, "")
+                    .trim()
+                    .trim('"', '«', '»', '.', ',', '!')
+            }.filter { it.length in 2..120 }
+            .filter { seen.add(it.lowercase()) }
+            .take(maxLines)
+    }
+
     /** Старое имя промта — оставлено, чтобы не править ссылки в UI. */
     const val SYSTEM = SYSTEM_CLEAN
 

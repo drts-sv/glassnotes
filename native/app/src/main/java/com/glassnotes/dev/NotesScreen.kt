@@ -962,7 +962,7 @@ fun NotesScreen(
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "Применить", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(text = "Применить", color = Design.onAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1906,6 +1906,8 @@ private fun NoteCard(
     val swipeMax = with(density) { 120.dp.toPx() }
     val view = LocalView.current
     var wasAtEdge by remember { mutableStateOf(false) }
+    // #208: свайп ловим только у краёв карточки — центр отдан прокрутке и тапу.
+    var edgeSwipe by remember { mutableStateOf(false) }
 
     // Пальцем тянем мгновенно (snap), после отпускания — пружина назад.
     val offsetX by animateFloatAsState(
@@ -2074,11 +2076,16 @@ private fun NoteCard(
                         },
                     ).pointerInput(note.id) {
                         detectHorizontalDragGestures(
-                            onDragStart = {
+                            onDragStart = { start ->
+                                // Края карточки — зона свайпа; остальное принадлежит списку.
+                                val edge = 28.dp.toPx()
+                                edgeSwipe = start.x <= edge || start.x >= size.width - edge
+                                if (!edgeSwipe) return@detectHorizontalDragGestures
                                 dragging = true
                                 Haptics.tick(view)
                             },
                             onHorizontalDrag = { change, dragAmount ->
+                                if (!edgeSwipe) return@detectHorizontalDragGestures
                                 change.consume()
                                 // За порогом карточка почти не идёт: палец «упирается», идёт отсчёт.
                                 // Дальше предела карточка не уезжает: значок и так открыт целиком.
@@ -2101,6 +2108,7 @@ private fun NoteCard(
                             },
                             onDragEnd = {
                                 // Отпустили раньше конца отсчёта — просто возвращаем карточку.
+                                if (!edgeSwipe) return@detectHorizontalDragGestures
                                 dragging = false
                                 dragX = 0f
                                 wasAtEdge = false
