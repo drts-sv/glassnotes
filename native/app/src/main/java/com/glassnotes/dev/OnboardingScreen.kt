@@ -320,7 +320,7 @@ private fun StepCard(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(accent.copy(alpha = if (granted) 0.16f else 0.9f))
+                    .background(if (granted) Design.selectedFill(accent) else Design.btnFill(accent))
                     .clickable {
                         Haptics.tick(view)
                         onPrimary()
@@ -329,7 +329,7 @@ private fun StepCard(
         ) {
             Text(
                 text = primary,
-                color = if (granted) accent else Color.White,
+                color = if (granted) Design.selectedText(accent) else Design.btnText(accent),
                 fontSize = Design.textBody,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -426,7 +426,7 @@ private fun ModelStep(
                             .fillMaxWidth((progress.coerceIn(0, 100)) / 100f)
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(accent),
+                            .background(Design.btnFill(accent)),
                 )
             }
             Text(
@@ -451,7 +451,7 @@ private fun ModelStep(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (ready) accent.copy(alpha = 0.16f) else accent.copy(alpha = 0.9f))
+                    .background(if (ready) Design.selectedFill(accent) else Design.btnFill(accent))
                     .clickable {
                         Haptics.tick(view)
                         when {
@@ -469,7 +469,7 @@ private fun ModelStep(
                     partialMb > 0 -> "Продолжить загрузку"
                     else -> "Скачать %d МБ".format(ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024))
                 },
-                color = if (ready) accent else Color.White,
+                color = if (ready) Design.selectedText(accent) else Design.btnText(accent),
                 fontSize = Design.textBody,
                 fontWeight = FontWeight.SemiBold,
             )

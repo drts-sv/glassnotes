@@ -352,12 +352,12 @@ fun ShoppingScreen(
                                         Modifier
                                             .size(20.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(if (isDone) accent.copy(alpha = 0.85f) else Design.tint(0.06f))
-                                            .border(1.dp, if (isDone) accent else Design.border, RoundedCornerShape(50)),
+                                            .background(if (isDone) Design.btnFill(accent) else Design.tint(0.06f))
+                                            .border(1.dp, if (isDone) Design.btnBorder(accent) else Design.border, RoundedCornerShape(50)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (isDone) {
-                                        Text(text = "✓", color = Design.onAccent, fontSize = Design.textCaption, fontWeight = FontWeight.Bold)
+                                        Text(text = "✓", color = Design.btnText(accent), fontSize = Design.textCaption, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Text(

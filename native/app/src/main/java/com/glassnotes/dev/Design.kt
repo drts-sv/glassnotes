@@ -311,15 +311,39 @@ object Design {
         val g = accent.green
         val b = accent.blue
         val chroma = maxOf(r, g, b) - minOf(r, g, b)
-        // Акцент из обоев бывает почти серым (accent1_200 в тёмной теме — пастель без цвета):
-        // такая плашка читается как «серая кнопка». Для заливки берём брендовый синий.
-        val base = if (chroma < 0.08f) Design.accentDefault else accent
+        // Акцент почти без цвета (монохромная палитра Pixel: primary чёрный в светлой теме и
+        // белый в тёмной) давал то чёрную, то светло-серую кнопку. Для заливки берём брендовый
+        // синий, а не primary, иначе кнопка сливается с фоном или выглядит чужеродно.
+        val base = if (chroma < 0.08f) Color(0xFF007AFF) else accent
         val luminance = 0.299f * base.red + 0.587f * base.green + 0.114f * base.blue
         // Белая подпись нужна контраст ≥3:1 — это яркость плашки около 0,22.
         if (luminance <= 0.24f) return base
         val k = 0.24f / luminance
         return Color(base.red * k, base.green * k, base.blue * k, base.alpha)
     }
+
+    /**
+     * Главная кнопка («Сохранить», «Прикрепить», «Экспорт», «Скачать», выбранная вкладка).
+     * Пара собрана здесь, чтобы заливка и подпись никогда не расходились: раньше заливку писали
+     * `accent.copy(alpha = 0.92f)`, а подпись — `Color.White`, и в монохромной теме выходило
+     * светло-серое на светлом (#212), а в светлой — чёрное на чёрном.
+     */
+    fun btnFill(accent: Color): Color = accentFill(accent)
+
+    fun btnText(accent: Color): Color = onFill(accentFill(accent))
+
+    fun btnBorder(accent: Color): Color = btnText(accent).copy(alpha = 0.30f)
+
+    /**
+     * Активный цвет тумблеров, ползунков и индикаторов. Без этого они берут `primary` из темы,
+     * а в монохромной палитре это чёрный (светлая тема) или белый (тёмная) — рядом с синими
+     * кнопками выглядело разнобоем.
+     */
+    val controlTint: Color
+        get() = accentFill(accentDefault)
+
+    val onControlTint: Color
+        get() = onFill(controlTint)
 }
 
 /**

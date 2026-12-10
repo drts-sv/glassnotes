@@ -25,7 +25,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -414,7 +416,7 @@ fun SettingsScreen(
                                         Modifier
                                             .fillMaxWidth(progress / 100f)
                                             .height(4.dp)
-                                            .background(accent),
+                                            .background(Design.btnFill(accent)),
                                 )
                             }
                         }
@@ -830,14 +832,14 @@ fun SettingsScreen(
                                     Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(40.dp))
-                                        .background(accent.copy(alpha = 0.9f))
+                                        .background(Design.btnFill(accent))
                                         .clickable {
                                             Haptics.tick(view)
                                             onExport()
                                         }.padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("⬇ Экспорт", color = Design.onAccent, fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
+                                Text("⬇ Экспорт", color = Design.btnText(accent), fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
                             }
                             Box(
                                 modifier =
@@ -1135,6 +1137,12 @@ private fun SliderRow(
                 onValueChangeFinished = onFinished,
                 valueRange = range,
                 steps = steps,
+                colors =
+                    SliderDefaults.colors(
+                        thumbColor = Design.controlTint,
+                        activeTrackColor = Design.controlTint,
+                        activeTickColor = Design.onControlTint,
+                    ),
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -1172,7 +1180,17 @@ private fun ToggleRow(
             fontSize = Design.textSmall,
             modifier = Modifier.weight(1f).padding(end = 10.dp),
         )
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = Design.onControlTint,
+                    checkedTrackColor = Design.controlTint,
+                    checkedBorderColor = Design.controlTint,
+                    checkedIconColor = Design.controlTint,
+                ),
+        )
     }
 }
 
@@ -1558,7 +1576,7 @@ private fun UpdateGroup(accent: Color) {
                                 .fillMaxWidth(progress.coerceIn(0, 100) / 100f)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(accent),
+                                .background(Design.btnFill(accent)),
                     )
                 }
             }
@@ -1571,7 +1589,7 @@ private fun UpdateGroup(accent: Color) {
                         .fillMaxWidth()
                         .heightIn(min = 46.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = if (busy) 0.35f else 0.9f))
+                        .background(Design.btnFill(accent).copy(alpha = if (busy) 0.35f else 1f))
                         .clickable(enabled = !busy) {
                             Haptics.tick(view)
                             if (found == null) check() else downloadAndInstall(found)
@@ -1586,7 +1604,7 @@ private fun UpdateGroup(accent: Color) {
                             found != null -> "Скачать и установить %s".format(found.version)
                             else -> "Проверить обновление"
                         },
-                    color = Design.onAccent,
+                    color = Design.btnText(accent),
                     fontSize = Design.textBody,
                     fontWeight = FontWeight.SemiBold,
                 )

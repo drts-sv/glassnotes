@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1097,6 +1098,12 @@ private fun ParamSlider(
             onValueChange = onChange,
             onValueChangeFinished = onFinished,
             valueRange = range,
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = Design.controlTint,
+                    activeTrackColor = Design.controlTint,
+                    activeTickColor = Design.onControlTint,
+                ),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -1236,13 +1243,13 @@ private fun AskContactOverlay(
                             .weight(1f)
                             .height(44.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(accent.copy(alpha = 0.92f))
+                            .background(Design.btnFill(accent))
                             .clickable { onAttach(contacts.firstOrNull()) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = if (single) "Прикрепить" else "Первый",
-                        color = Design.onAccent,
+                        color = Design.btnText(accent),
                         fontSize = Design.textSmall,
                         fontWeight = FontWeight.SemiBold,
                     )

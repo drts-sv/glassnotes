@@ -1020,12 +1020,12 @@ private fun ScreenTab(
     val view = LocalView.current
     Text(
         text = title,
-        color = if (selected) onAccent(accent) else Design.textSecondary.copy(alpha = 0.75f),
+        color = if (selected) Design.btnText(accent) else Design.textSecondary.copy(alpha = 0.75f),
         fontSize = Design.textSmall,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (selected) accent else Design.glassRgb.copy(alpha = Design.cardAlpha))
+                .background(if (selected) Design.btnFill(accent) else Design.glassRgb.copy(alpha = Design.cardAlpha))
                 .clickable {
                     Haptics.tick(view)
                     onSelect()

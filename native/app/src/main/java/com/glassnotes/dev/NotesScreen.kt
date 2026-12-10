@@ -796,8 +796,8 @@ fun NotesScreen(
                                 .weight(2f)
                                 .height(50.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(accent.copy(alpha = 0.92f))
-                                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
+                                .background(Design.btnFill(accent))
+                                .border(1.dp, Design.btnBorder(accent), RoundedCornerShape(16.dp))
                                 .clickable {
                                     Haptics.tick(screenView)
                                     saveEdit()
@@ -806,7 +806,7 @@ fun NotesScreen(
                     ) {
                         Text(
                             text = "Сохранить",
-                            color = androidx.compose.ui.graphics.Color.White,
+                            color = Design.btnText(accent),
                             fontSize = Design.textBody,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -953,7 +953,7 @@ fun NotesScreen(
                                     .weight(1f)
                                     .height(50.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(accent)
+                                    .background(Design.btnFill(accent))
                                     .clickable {
                                         val reply = aiReply ?: return@clickable
                                         Haptics.confirm(screenView)
@@ -962,7 +962,7 @@ fun NotesScreen(
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "Применить", color = Design.onAccent, fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
+                            Text(text = "Применить", color = Design.btnText(accent), fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1565,12 +1565,12 @@ private fun HeaderCard(
                         modifier =
                             Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(accent.copy(alpha = 0.2f))
+                                .background(Design.selectedFill(accent))
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = active.toString(),
-                            color = Design.chipText.copy(alpha = 0.82f),
+                            color = Design.selectedText(accent).copy(alpha = 0.82f),
                             fontSize = Design.textMicro,
                             fontWeight = FontWeight.Medium,
                         )
@@ -1715,7 +1715,7 @@ private fun FilterBadge(
         modifier =
             Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(accent.copy(alpha = 0.28f))
+                .background(Design.selectedFill(accent))
                 .clickable {
                     Haptics.tick(view)
                     onClear()
@@ -1726,7 +1726,7 @@ private fun FilterBadge(
         Text(
             text = label,
             modifier = Modifier.weight(1f, fill = false),
-            color = Design.chipText,
+            color = Design.selectedText(accent),
             fontSize = Design.textMicro,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -1750,12 +1750,12 @@ private fun FilterChip(
     val view = LocalView.current
     Text(
         text = label,
-        color = if (selected) Design.textPrimary else Design.textSecondary.copy(alpha = 0.8f),
+        color = if (selected) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.8f),
         fontSize = Design.textCaption,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(Design.chipRadius))
-                .background(if (selected) accent.copy(alpha = 0.35f) else Design.glassRgb.copy(alpha = 0.5f))
+                .background(if (selected) Design.selectedFill(accent) else Design.glassRgb.copy(alpha = 0.5f))
                 .clickable {
                     Haptics.tick(view)
                     onClick()
@@ -2489,7 +2489,7 @@ private fun WeekdayStrip(
                         .fillMaxHeight()
                         .background(
                             when {
-                                on -> accent.copy(alpha = 0.92f)
+                                on -> Design.btnFill(accent)
                                 weekend -> accent.copy(alpha = 0.14f)
                                 else -> Color.Transparent
                             },
@@ -2502,7 +2502,7 @@ private fun WeekdayStrip(
                         text = label,
                         color =
                             when {
-                                on -> Color.White
+                                on -> Design.btnText(accent)
                                 weekend -> accent.copy(alpha = 0.95f)
                                 else -> Design.textPrimary.copy(alpha = 0.9f)
                             },
@@ -2513,7 +2513,7 @@ private fun WeekdayStrip(
                         text = target.dayOfMonth.toString(),
                         color =
                             when {
-                                on -> Color.White.copy(alpha = 0.85f)
+                                on -> Design.btnText(accent).copy(alpha = 0.85f)
                                 weekend -> accent.copy(alpha = 0.8f)
                                 else -> Design.textSecondary.copy(alpha = 0.75f)
                             },
@@ -2547,18 +2547,18 @@ private fun EditTile(
     bg: Color? = null,
     onClick: () -> Unit,
 ) {
-    val activeBg = (bg ?: accent).copy(alpha = 0.92f)
+    val activeBg = Design.btnFill(bg ?: accent)
     val idleBg =
         if (Design.light) Color.White.copy(alpha = 0.75f) else Design.glassRgb.copy(alpha = 0.45f)
     val color: Color =
         when {
-            active -> Color.White
+            active -> Design.btnText(bg ?: accent)
             danger -> Color(0xFFFF6B6B)
             else -> Design.textPrimary.copy(alpha = 0.85f)
         }
     val edge: Color =
         when {
-            active -> (bg ?: accent).copy(alpha = 0.95f)
+            active -> Design.btnBorder(bg ?: accent)
             danger -> Color(0xFFFF6B6B).copy(alpha = 0.55f)
             Design.light -> Color(0xFF9AA7BD)
             else -> Design.border

@@ -59,19 +59,19 @@ fun ContactAvatar(
         Image(
             bitmap = bitmap,
             contentDescription = contact.name,
-            modifier = shapeModifier.border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+            modifier = shapeModifier.border(1.dp, Design.border, CircleShape),
         )
     } else {
         Box(
             modifier =
                 shapeModifier
-                    .background(accent.copy(alpha = 0.9f))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    .background(Design.btnFill(accent))
+                    .border(1.dp, Design.btnBorder(accent), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = contact.initials,
-                color = Design.onFill(accent.copy(alpha = 0.9f)),
+                color = Design.btnText(accent),
                 fontSize = (size.value * 0.38f).sp,
                 fontWeight = FontWeight.SemiBold,
             )
