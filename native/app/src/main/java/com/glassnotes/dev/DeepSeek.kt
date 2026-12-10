@@ -60,14 +60,16 @@ object DeepSeek {
      * Сортировку по алфавиту делает код (бесплатно), поэтому в промпте её не просим.
      */
     const val SYSTEM_SHOPPING =
-        "Из заметок собери список покупок. Формат ответа — строки «Категория: товар, товар»; " +
-            "категория только из списка: " +
-            "Овощи и фрукты, Молочное, Мясо и рыба, Хлеб и выпечка, Бакалея, Заморозка, Напитки, " +
-            "Сладости, Хозтовары. " +
-            "Количество и вес сохраняй как сказано: «творог 500 г», «сметана 2 пачки 5%». " +
-            "Количество не переноси на другой товар. " +
-            "Дубли объедини в один товар. Убери глаголы, обращения и мусор распознавания речи. " +
-            "Ничего не придумывай. Только строки, без заголовков, нумерации и пояснений."
+        "Turn Russian shopping notes into a grouped shopping list.\n" +
+            "- Start each group with a heading line ending with a colon.\n" +
+            "- If a note says where to buy, the heading is \"В <store>\", for example \"В Магнит:\" " +
+            "or \"В Фикс Прайс:\"; those products go under it.\n" +
+            "- Products without a store go under a category heading: Овощи и фрукты, Молочное, " +
+            "Мясо и рыба, Хлеб и выпечка, Бакалея, Заморозка, Напитки, Сладости, Бытовая химия.\n" +
+            "- One product per line, the line starts with \"- \". Keep quantity, weight and pack " +
+            "count exactly as spoken; never move a quantity to another product.\n" +
+            "- Merge duplicates, drop verbs, requests and speech noise. Add nothing. Answer in " +
+            "Russian, only the list, no comments."
 
     /** Категории в порядке обхода магазина; «Прочее» — для того, что модель не разложила. */
     val shopCategories =
@@ -80,7 +82,7 @@ object DeepSeek {
             "Заморозка",
             "Напитки",
             "Сладости",
-            "Хозтовары",
+            "Бытовая химия",
             "Прочее",
         )
 
@@ -111,6 +113,7 @@ object DeepSeek {
         // чтобы не платить за возможное «размышление вслух» длинным полем.
         val limit = (body.length / 3 + 80).coerceIn(160, 800)
         val answer = ask(key, SYSTEM_SHOPPING, body, EXPLAIN_TIMEOUT_MS, limit, temperature = 0f)
+        Log.i(TAG, "ответ покупок:\n" + answer.text.take(1500))
         val groups = parseShopping(answer.text)
         if (groups.isEmpty()) throw Failure("DeepSeek не нашёл покупок в заметках")
         Log.i(TAG, "покупки ИИ: категорий %d, товаров %d".format(groups.size, groups.sumOf { it.items.size }))
@@ -118,45 +121,100 @@ object DeepSeek {
     }
 
     /**
-     * Ответ модели → категории с товарами. Порядок категорий — [shopCategories], товары внутри —
-     * по алфавиту (русская сортировка), дубли без учёта регистра выброшены. Всё это считается
-     * на телефоне, поэтому токены на сортировку не тратятся.
+     * Ответ модели → группы товаров. Группа начинается строкой-заголовком, которая оканчивается
+     * двоеточием: «В Магнит:» — магазин, «Молочное:» — категория. Продукты идут по одному на строку.
+     * Старый формат «Категория: товар, товар» тоже разбирается — модель иногда отвечает по привычке.
+     * Магазины идут первыми (по порядку появления), затем категории по порядку магазина, затем «Прочее».
+     * Товары внутри — по алфавиту (Collator ru); дубли без учёта регистра выброшены. Всё это на телефоне.
      */
     private fun parseShopping(answer: String): List<ShoppingGroup> {
-        val buckets = HashMap<String, MutableList<String>>()
+        val stores = LinkedHashMap<String, MutableList<String>>()
+        val cats = LinkedHashMap<String, MutableList<String>>()
+        val loose = LinkedHashMap<String, MutableList<String>>()
+        var store: String? = null
+        var cat: String? = null
+        var looseName: String? = null
         val marker = Regex("^[ \\t]*([-*•·]|[0-9]{1,2}[).:])[ \\t]*")
-        for (raw in answer.replace("\r\n", "\n").lines()) {
-            val line = marker.replace(raw, "").trim().trim('"', '«', '»')
-            if (line.length < 2) continue
-            val cut = line.indexOfFirst { it == ':' || it == '—' || it == '–' }
-            val head = if (cut > 0) line.substring(0, cut).trim() else ""
-            val cat = matchCategory(head)
-            val tail = if (cat != null) line.substring(cut + 1) else line
-            val bucket = buckets.getOrPut(cat ?: "Прочее") { ArrayList() }
-            // Десятичная запятая — часть товара («1,5 л», «0,5 кг»): на время разбиения
-            // подменяем её служебным символом, иначе «ряженка — 0,5 л» распадается на «ряженка 0» и «5 л».
+
+        fun target(): MutableList<String> =
+            when {
+                store != null -> stores.getOrPut(store!!) { ArrayList() }
+                cat != null -> cats.getOrPut(cat!!) { ArrayList() }
+                else -> loose.getOrPut(looseName ?: "Прочее") { ArrayList() }
+            }
+
+        fun addItems(tail: String) {
+            val bucket = target()
+            // Десятичная запятая — часть товара («1,5 л»): на время разбиения подменяем её,
+            // иначе «ряженка — 0,5 л» распадается на «ряженка 0» и «5 л».
             val guarded = tail.replace(Regex("(\\d),(\\d)")) { it.groupValues[1] + "\u0001" + it.groupValues[2] }
             for (piece in guarded.split(',', ';', '·', '•')) {
                 val item =
                     piece.replace('\u0001', ',').trim().trim('"', '«', '»', '.', '!')
                         .replace(Regex("\\s+"), " ")
                         .replace(" — ", " ")
+                        .trimEnd(':')
                 if (item.length in 2..80) bucket.add(item)
             }
         }
-        val ru = java.text.Collator.getInstance(java.util.Locale("ru", "RU"))
-        return shopCategories.mapNotNull { name ->
-            val items = buckets[name] ?: return@mapNotNull null
-            val seen = HashSet<String>()
-            val sorted = items.filter { seen.add(it.lowercase()) }.sortedWith(ru)
-            if (sorted.isEmpty()) null else ShoppingGroup(name, sorted)
+
+        for (raw in answer.replace("\r\n", "\n").lines()) {
+            val line = marker.replace(raw, "").trim().trim('"', '«', '»', '*', '_')
+            if (line.length < 2) continue
+            if (line.endsWith(':')) {
+                // Заголовок группы. «В Магнит:» — магазин, иначе категория или свободное имя.
+                val name = line.dropLast(1).trim()
+                if (name.length in 2..40) {
+                    store = null
+                    cat = null
+                    looseName = null
+                    val resolved = matchCategory(name)
+                    when {
+                        name.startsWith("В ", ignoreCase = true) -> store = name
+                        resolved != null -> cat = resolved
+                        else -> looseName = name
+                    }
+                    continue
+                }
+            }
+            // Строка «Заголовок: товар, товар» — старый формат; заголовок распознаём только по канону.
+            val cut = line.indexOf(':')
+            if (cut > 0) {
+                val head = matchCategory(line.substring(0, cut).trim())
+                if (head != null) {
+                    store = null
+                    looseName = null
+                    cat = head
+                    addItems(line.substring(cut + 1))
+                    continue
+                }
+            }
+            addItems(line)
         }
+
+        val ru = java.text.Collator.getInstance(java.util.Locale("ru", "RU"))
+        fun finish(pairs: List<Pair<String, MutableList<String>>>): List<ShoppingGroup> =
+            pairs.mapNotNull { (name, items) ->
+                val seen = HashSet<String>()
+                val sorted = items.filter { seen.add(it.lowercase()) }.sortedWith(ru)
+                if (sorted.isEmpty()) null else ShoppingGroup(name, sorted)
+            }
+
+        val ordered = ArrayList<ShoppingGroup>()
+        ordered.addAll(finish(stores.toList()))
+        // Категории — в порядке магазина, затем неизвестные имена, затем остаток без заголовка.
+        ordered.addAll(finish(shopCategories.mapNotNull { name -> cats[name]?.let { name to it } }))
+        ordered.addAll(finish(cats.toList().filter { (name, _) -> name !in shopCategories }))
+        ordered.addAll(finish(loose.toList()))
+        return ordered
     }
 
     /** Название категории от модели → канон; null, если это не категория. */
     private fun matchCategory(head: String): String? {
         if (head.isBlank() || head.length > 40) return null
         val h = head.lowercase().trim()
+        // «Бытовая химия», «бытхим», «химия» — все к одному.
+        if (h.contains("хим")) return "Бытовая химия"
         shopCategories.firstOrNull { it.lowercase() == h }?.let { return it }
         // «Овощи», «Молочка», «Мясное» — сравниваем по первому слову.
         return shopCategories.firstOrNull { cat ->

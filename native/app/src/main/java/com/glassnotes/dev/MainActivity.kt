@@ -528,13 +528,15 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra("shopping_ai_test", false) == true) {
             // Проверка промпта и разбора ИИ-списка без тапа: тот же путь, что у кнопки ✨.
+            // --es shopping_ai_text "текст" — прогнать произвольный текст, не трогая базу.
             Thread {
                 val store = NotesStore(this)
-                val texts = shoppingTexts(store)
+                val custom = intent.getStringExtra("shopping_ai_text")?.takeIf { it.isNotBlank() }
+                val texts = if (custom != null) listOf(custom) else shoppingTexts(store)
                 Log.i(TAG, "shopping_ai_test: заметок «Покупки» — %d".format(texts.size))
                 runCatching { DeepSeek.shopping(ApiKeyStore.load(this, DeepSeek.KEY).orEmpty(), texts) }
                     .onSuccess { reply ->
-                        writeAiGroups(store, reply.groups)
+                        if (custom == null) writeAiGroups(store, reply.groups)
                         Log.i(
                             TAG,
                             "shopping_ai_test: категорий %d, товаров %d, цена %s".format(

@@ -243,17 +243,19 @@ fun ShoppingScreen(
         )
     }
 
-    // Категории ИИ — в порядке обхода магазина, затем сырые пункты заметок отдельной группой.
+    // Категории и магазины ИИ — как отдала модель (магазины первыми), затем сырые остатки заметок.
     val mergedGroups: List<Pair<String, List<ShoppingItem>>> = run {
         val seen = HashSet<String>()
         val out = ArrayList<Pair<String, List<ShoppingItem>>>()
         for (group in aiGroups) {
             val list = ArrayList<ShoppingItem>()
             for (text in group.items) {
-                if (seen.add(text.lowercase())) list.add(ShoppingItem(group.name + "|" + text.lowercase(), text))
+                seen.add(text.lowercase())
+                list.add(ShoppingItem(group.name + "|" + text.lowercase(), text))
             }
             if (list.isNotEmpty()) out.add(group.name to list)
         }
+        // Сырые пункты показываем только те, которых нет в списке ИИ: иначе список двоится.
         val raw = ArrayList<ShoppingItem>()
         for (item in items) if (seen.add(item.key)) raw.add(item)
         if (raw.isNotEmpty()) out.add("Из заметок" to raw)
@@ -413,7 +415,8 @@ fun ShoppingScreen(
                         for ((name, list) in orderedGroups) {
                             item(key = "head:" + name) {
                                 Text(
-                                    text = name.uppercase(),
+                                    // «В Магнит» — как написано, категории — капсом.
+                                    text = if (name.startsWith("В ")) name else name.uppercase(),
                                     color = Design.labelDim,
                                     fontSize = Design.textMicro,
                                     fontWeight = FontWeight.SemiBold,
