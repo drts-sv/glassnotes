@@ -526,6 +526,31 @@ class MainActivity : ComponentActivity() {
                 Log.i(TAG, "contacts_dump|ИТОГО|${Contacts.people(this).size}")
             }.start()
         }
+        if (intent?.getBooleanExtra("shopping_ai_test", false) == true) {
+            // Проверка промпта и разбора ИИ-списка без тапа: тот же путь, что у кнопки ✨.
+            Thread {
+                val store = NotesStore(this)
+                val texts = shoppingTexts(store)
+                Log.i(TAG, "shopping_ai_test: заметок «Покупки» — %d".format(texts.size))
+                runCatching { DeepSeek.shopping(ApiKeyStore.load(this, DeepSeek.KEY).orEmpty(), texts) }
+                    .onSuccess { reply ->
+                        writeAiGroups(store, reply.groups)
+                        Log.i(
+                            TAG,
+                            "shopping_ai_test: категорий %d, товаров %d, цена %s".format(
+                                reply.groups.size,
+                                reply.items.size,
+                                reply.cost?.money ?: "—",
+                            ),
+                        )
+                        reply.groups.forEach { g ->
+                            Log.i(TAG, "shopping_ai_test|" + g.name + "|" + g.items.joinToString(" · "))
+                        }
+                    }.onFailure { e ->
+                        Log.e(TAG, "shopping_ai_test: ошибка — " + (e.message ?: e.javaClass.simpleName))
+                    }
+            }.start()
+        }
         if (intent?.getBooleanExtra("shopping_test", false) == true) {
             // Проверка экрана «Покупки» без тапа: те же функции, что видит пользователь.
             Thread {

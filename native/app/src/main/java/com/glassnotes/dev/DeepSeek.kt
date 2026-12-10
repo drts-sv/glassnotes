@@ -51,18 +51,49 @@ object DeepSeek {
             "1–3 коротких пункта, каждый с новой строки через «•», по 3–6 слов. " +
             "Без вступлений и без пересказа текста."
 
-    /** Сборка списка покупок из заметок категории «Покупки» — только по кнопке. */
+    /**
+     * Сборка списка покупок из заметок категории «Покупки» — только по кнопке.
+     *
+     * Формат ответа выбран под минимальный расход: категория пишется один раз на группу, сами
+     * товары — через запятую в той же строке. Полная строка «Категория: молоко, хлеб» стоит
+     * примерно как три отдельных пункта «молоко / хлеб / (категория)».
+     * Сортировку по алфавиту делает код (бесплатно), поэтому в промпте её не просим.
+     */
     const val SYSTEM_SHOPPING =
-        "Ты собираешь список покупок из голосовых заметок. " +
-        "Раздели текст на отдельные товары, каждый — с новой строки. " +
-        "Убери глаголы, обращения, вступления и мусор распознавания речи. " +
-        "Количества и вес сохраняй как сказано: «творог 500 г», «сметана 2 пачки 5%». " +
-        "Одинаковые товары объедини в один пункт, разные не склеивай. " +
-        "Ничего не придумывай: только то, что есть в тексте. " +
-        "Верни только пункты, без нумерации, заголовков, пояснений и кавычек. Не больше 60 строк."
+        "Из заметок собери список покупок. Формат ответа — строки «Категория: товар, товар»; " +
+            "категория только из списка: " +
+            "Овощи и фрукты, Молочное, Мясо и рыба, Хлеб и выпечка, Бакалея, Заморозка, Напитки, " +
+            "Сладости, Хозтовары. " +
+            "Количество и вес сохраняй как сказано: «творог 500 г», «сметана 2 пачки 5%». " +
+            "Дубли объедини в один товар. Убери глаголы, обращения и мусор распознавания речи. " +
+            "Ничего не придумывай. Только строки, без заголовков, нумерации и пояснений."
+
+    /** Категории в порядке обхода магазина; «Прочее» — для того, что модель не разложила. */
+    val shopCategories =
+        listOf(
+            "Овощи и фрукты",
+            "Молочное",
+            "Мясо и рыба",
+            "Хлеб и выпечка",
+            "Бакалея",
+            "Заморозка",
+            "Напитки",
+            "Сладости",
+            "Хозтовары",
+            "Прочее",
+        )
+
+    /** Категория списка покупок и её товары (уже по алфавиту). */
+    data class ShoppingGroup(val name: String, val items: List<String>)
 
     /** Готовый список покупок и цена запроса. */
-    data class ShoppingReply(val items: List<String>, val cost: Cost? = null)
+    data class ShoppingReply(
+        val groups: List<ShoppingGroup>,
+        val cost: Cost? = null,
+    ) {
+        /** Плоский список — для логов и старого кода. */
+        val items: List<String> get() = groups.flatMap { it.items }
+    }
 
     /**
      * Собрать список покупок из текстов заметок. Только по нажатию: каждый вызов платный.
@@ -73,13 +104,64 @@ object DeepSeek {
         notes: List<String>,
     ): ShoppingReply {
         if (key.trim().isEmpty()) throw Failure("Нет ключа DeepSeek — впишите его в настройках")
-        val body = notes.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n---\n")
+        val body = notes.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
         if (body.isBlank()) throw Failure("Нет заметок с тегом «Покупки» — нечего собирать")
-        val answer = ask(key, SYSTEM_SHOPPING, body, EXPLAIN_TIMEOUT_MS, 800)
-        val items = parseLines(answer.text, maxLines = 60)
-        if (items.isEmpty()) throw Failure("DeepSeek не нашёл покупок в заметках")
-        Log.i(TAG, "покупки ИИ: пунктов %d".format(items.size))
-        return ShoppingReply(items, answer.cost)
+        // Ответ короче входа: категория + товары одной строкой. Лимит от длины заметок,
+        // чтобы не платить за возможное «размышление вслух» длинным полем.
+        val limit = (body.length / 3 + 80).coerceIn(160, 800)
+        val answer = ask(key, SYSTEM_SHOPPING, body, EXPLAIN_TIMEOUT_MS, limit, temperature = 0f)
+        val groups = parseShopping(answer.text)
+        if (groups.isEmpty()) throw Failure("DeepSeek не нашёл покупок в заметках")
+        Log.i(TAG, "покупки ИИ: категорий %d, товаров %d".format(groups.size, groups.sumOf { it.items.size }))
+        return ShoppingReply(groups, answer.cost)
+    }
+
+    /**
+     * Ответ модели → категории с товарами. Порядок категорий — [shopCategories], товары внутри —
+     * по алфавиту (русская сортировка), дубли без учёта регистра выброшены. Всё это считается
+     * на телефоне, поэтому токены на сортировку не тратятся.
+     */
+    private fun parseShopping(answer: String): List<ShoppingGroup> {
+        val buckets = HashMap<String, MutableList<String>>()
+        val marker = Regex("^[ \\t]*([-*•·]|[0-9]{1,2}[).:])[ \\t]*")
+        for (raw in answer.replace("\r\n", "\n").lines()) {
+            val line = marker.replace(raw, "").trim().trim('"', '«', '»')
+            if (line.length < 2) continue
+            val cut = line.indexOfFirst { it == ':' || it == '—' || it == '–' }
+            val head = if (cut > 0) line.substring(0, cut).trim() else ""
+            val cat = matchCategory(head)
+            val tail = if (cat != null) line.substring(cut + 1) else line
+            val bucket = buckets.getOrPut(cat ?: "Прочее") { ArrayList() }
+            // Десятичная запятая — часть товара («1,5 л», «0,5 кг»): на время разбиения
+            // подменяем её служебным символом, иначе «ряженка — 0,5 л» распадается на «ряженка 0» и «5 л».
+            val guarded = tail.replace(Regex("(\\d),(\\d)")) { it.groupValues[1] + "\u0001" + it.groupValues[2] }
+            for (piece in guarded.split(',', ';', '·', '•')) {
+                val item =
+                    piece.replace('\u0001', ',').trim().trim('"', '«', '»', '.', '!')
+                        .replace(Regex("\\s+"), " ")
+                        .replace(" — ", " ")
+                if (item.length in 2..80) bucket.add(item)
+            }
+        }
+        val ru = java.text.Collator.getInstance(java.util.Locale("ru", "RU"))
+        return shopCategories.mapNotNull { name ->
+            val items = buckets[name] ?: return@mapNotNull null
+            val seen = HashSet<String>()
+            val sorted = items.filter { seen.add(it.lowercase()) }.sortedWith(ru)
+            if (sorted.isEmpty()) null else ShoppingGroup(name, sorted)
+        }
+    }
+
+    /** Название категории от модели → канон; null, если это не категория. */
+    private fun matchCategory(head: String): String? {
+        if (head.isBlank() || head.length > 40) return null
+        val h = head.lowercase().trim()
+        shopCategories.firstOrNull { it.lowercase() == h }?.let { return it }
+        // «Овощи», «Молочка», «Мясное» — сравниваем по первому слову.
+        return shopCategories.firstOrNull { cat ->
+            val first = cat.lowercase().substringBefore(' ')
+            h == first || h.startsWith(first) || first.startsWith(h)
+        }
     }
 
     /** Строки ответа → пункты: снимаем «•», «1)», кавычки, дубли без учёта регистра. */
@@ -247,13 +329,15 @@ object DeepSeek {
         user: String,
         timeoutMs: Int,
         maxTokens: Int,
+        // Списку покупок нужен ровный ответ без «творчества»: 0 вместо 0,4.
+        temperature: Float = TEMP.toFloat(),
     ): Answer {
         val withThinking = sendThinkingFlag
-        val (code, raw) = post(key, system, user, timeoutMs, maxTokens, withThinking)
+        val (code, raw) = post(key, system, user, timeoutMs, maxTokens, withThinking, temperature)
         if (withThinking && (code == 400 || code == 422) && raw.contains("thinking", ignoreCase = true)) {
             sendThinkingFlag = false
             Log.w(TAG, "DeepSeek не принял thinking=disabled — повтор без параметра")
-            val (retryCode, retryRaw) = post(key, system, user, timeoutMs, maxTokens, false)
+            val (retryCode, retryRaw) = post(key, system, user, timeoutMs, maxTokens, false, temperature)
             return readContent(retryCode, retryRaw)
         }
         return readContent(code, raw)
@@ -266,6 +350,7 @@ object DeepSeek {
         timeoutMs: Int,
         maxTokens: Int,
         withThinking: Boolean,
+        temperature: Float,
     ): Pair<Int, String> {
         val payload =
             JSONObject()
@@ -275,7 +360,7 @@ object DeepSeek {
                     JSONArray()
                         .put(JSONObject().put("role", "system").put("content", system))
                         .put(JSONObject().put("role", "user").put("content", user)),
-                ).put("temperature", TEMP)
+                ).put("temperature", temperature)
                 .put("max_tokens", maxTokens)
         if (withThinking) {
             // Размышления у deepseek-flash по умолчанию включены: в 6,8 раза дороже и без пользы.

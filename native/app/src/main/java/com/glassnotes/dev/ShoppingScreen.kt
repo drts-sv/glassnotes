@@ -112,24 +112,91 @@ private fun writeDone(store: NotesStore, keys: Set<String>) {
     store.setKv(SHOPPING_DONE_KV, JSONArray(keys.toList()).toString())
 }
 
-/** Ранее собранный ИИ-список: переживает закрытие окна и перезапуск приложения. */
-internal fun readAiItems(store: NotesStore): List<String> {
+/**
+ * Ранее собранный ИИ-список: переживает закрытие окна и перезапуск приложения.
+ * Хранится как `[{"c":"Молочное","i":["кефир","молоко"]}]`; старый плоский массив строк
+ * читается как категория «Прочее», чтобы не потерять уже собранные списки.
+ */
+internal fun readAiGroups(store: NotesStore): List<DeepSeek.ShoppingGroup> {
     val raw = store.getKv(SHOPPING_AI_KV)
     if (raw.isNullOrBlank()) return emptyList()
     val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-    val result = ArrayList<String>()
+    val groups = ArrayList<DeepSeek.ShoppingGroup>()
+    val plain = ArrayList<String>()
     for (i in 0 until array.length()) {
-        val text = array.optString(i).trim()
-        if (text.isNotEmpty()) result.add(text)
+        val value = array.opt(i)
+        if (value is JSONObject) {
+            val name = value.optString("c").ifBlank { "Прочее" }
+            val items = value.optJSONArray("i") ?: continue
+            val list = ArrayList<String>()
+            for (j in 0 until items.length()) {
+                val text = items.optString(j).trim()
+                if (text.isNotEmpty()) list.add(text)
+            }
+            if (list.isNotEmpty()) groups.add(DeepSeek.ShoppingGroup(name, list))
+        } else {
+            val text = value?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) plain.add(text)
+        }
     }
-    return result
+    if (plain.isNotEmpty()) groups.add(DeepSeek.ShoppingGroup("Прочее", plain))
+    return groups
 }
 
-private fun writeAiItems(
+internal fun writeAiGroups(
     store: NotesStore,
-    texts: List<String>,
+    groups: List<DeepSeek.ShoppingGroup>,
 ) {
-    store.setKv(SHOPPING_AI_KV, JSONArray(texts).toString())
+    val array = JSONArray()
+    for (group in groups) {
+        array.put(
+            JSONObject()
+                .put("c", group.name)
+                .put("i", JSONArray(group.items)),
+        )
+    }
+    store.setKv(SHOPPING_AI_KV, array.toString())
+}
+
+/** Один товар в списке: кружок отметки и подпись, купленное — зачёркнуто. */
+@Composable
+private fun ShoppingRow(
+    item: ShoppingItem,
+    isDone: Boolean,
+    accent: Color,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Design.tint(if (isDone) 0.02f else 0.06f))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isDone) Design.btnFill(accent) else Design.tint(0.06f))
+                    .border(1.dp, if (isDone) Design.btnBorder(accent) else Design.border, RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isDone) {
+                Text(text = "✓", color = Design.btnText(accent), fontSize = Design.textCaption, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            text = item.text,
+            color = if (isDone) Design.textSecondary else Design.textPrimary,
+            fontSize = Design.textSmall,
+            textDecoration = if (isDone) TextDecoration.LineThrough else null,
+        )
+    }
 }
 
 /**
@@ -151,7 +218,7 @@ fun ShoppingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<ShoppingItem>>(emptyList()) }
-    var aiItems by remember { mutableStateOf<List<String>>(emptyList()) }
+    var aiGroups by remember { mutableStateOf<List<DeepSeek.ShoppingGroup>>(emptyList()) }
     var done by remember { mutableStateOf<Set<String>>(emptySet()) }
     var reload by remember { mutableIntStateOf(0) }
     var aiBusy by remember { mutableStateOf(false) }
@@ -161,31 +228,42 @@ fun ShoppingScreen(
     // Перечитываем заметки при открытии и по кнопке «↻»: пока экран открыт, могли записать новую.
     LaunchedEffect(reload) {
         val loaded = withContext(Dispatchers.IO) {
-            Triple(readShoppingItems(store), readDone(store), readAiItems(store))
+            Triple(readShoppingItems(store), readDone(store), readAiGroups(store))
         }
         items = loaded.first
         done = loaded.second
-        aiItems = loaded.third
-        Log.i(SHOPPING_TAG, "покупки: пунктов %d (ИИ %d), отмечено %d".format(items.size, aiItems.size, done.size))
+        aiGroups = loaded.third
+        Log.i(
+            SHOPPING_TAG,
+            "покупки: пунктов %d (ИИ категорий %d), отмечено %d".format(
+                items.size,
+                aiGroups.size,
+                done.size,
+            ),
+        )
     }
 
-    // ИИ-пункты сверху, затем сырые из заметок; дубли по названию показываем один раз.
-    val merged = run {
+    // Категории ИИ — в порядке обхода магазина, затем сырые пункты заметок отдельной группой.
+    val mergedGroups: List<Pair<String, List<ShoppingItem>>> = run {
         val seen = HashSet<String>()
-        val list = ArrayList<ShoppingItem>()
-        for (text in aiItems) {
-            val key = text.lowercase()
-            if (seen.add(key)) list.add(ShoppingItem(key, text))
+        val out = ArrayList<Pair<String, List<ShoppingItem>>>()
+        for (group in aiGroups) {
+            val list = ArrayList<ShoppingItem>()
+            for (text in group.items) {
+                if (seen.add(text.lowercase())) list.add(ShoppingItem(group.name + "|" + text.lowercase(), text))
+            }
+            if (list.isNotEmpty()) out.add(group.name to list)
         }
-        for (item in items) {
-            if (seen.add(item.key)) list.add(item)
-        }
-        list
+        val raw = ArrayList<ShoppingItem>()
+        for (item in items) if (seen.add(item.key)) raw.add(item)
+        if (raw.isNotEmpty()) out.add("Из заметок" to raw)
+        out
     }
 
-    // Купленное уходит вниз: в магазине нужен список того, что ещё взять.
-    val ordered = merged.sortedBy { done.contains(it.key) }
-    val boughtCount = merged.count { done.contains(it.key) }
+    // Купленное уходит вниз внутри своей категории: в магазине нужен список того, что ещё взять.
+    val orderedGroups = mergedGroups.map { (name, list) -> name to list.sortedBy { done.contains(it.key) } }
+    val allItems = mergedGroups.flatMap { it.second }
+    val boughtCount = allItems.count { done.contains(it.key) }
 
     fun collectWithAi() {
         if (aiBusy) return
@@ -196,12 +274,13 @@ fun ShoppingScreen(
             val texts = withContext(Dispatchers.IO) { shoppingTexts(store) }
             runCatching { withContext(Dispatchers.IO) { DeepSeek.shopping(key, texts) } }
                 .onSuccess { reply ->
-                    withContext(Dispatchers.IO) { writeAiItems(store, reply.items) }
-                    aiItems = reply.items
+                    withContext(Dispatchers.IO) { writeAiGroups(store, reply.groups) }
+                    aiGroups = reply.groups
                     aiCost = reply.cost?.money.orEmpty()
                     Log.i(
                         SHOPPING_TAG,
-                        "покупки ИИ: пунктов %d из %d заметок%s".format(
+                        "покупки ИИ: категорий %d, товаров %d из %d заметок%s".format(
+                            reply.groups.size,
                             reply.items.size,
                             texts.size,
                             if (aiCost.isBlank()) "" else ", $aiCost",
@@ -245,7 +324,7 @@ fun ShoppingScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "$boughtCount из ${merged.size}",
+                            text = "$boughtCount из ${allItems.size}",
                             color = Design.textSecondary,
                             fontSize = Design.textCaption,
                         )
@@ -316,11 +395,11 @@ fun ShoppingScreen(
                     )
                 }
 
-                if (merged.isEmpty()) {
+                if (allItems.isEmpty()) {
                     Text(
                         text = "Список пуст. Запиши покупки голосом с тегом «Покупки» — " +
                             "перечисляй через запятую, всё попадёт в один список. " +
-                            "Кнопка ✨ соберёт и почистит список через ИИ.",
+                            "Кнопка ✨ соберёт список по категориям через ИИ.",
                         color = Design.textSecondary,
                         fontSize = Design.textSmall,
                         modifier = Modifier.padding(vertical = 16.dp),
@@ -328,44 +407,30 @@ fun ShoppingScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        items(ordered, key = { it.key }) { item ->
-                            val isDone = done.contains(item.key)
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Design.tint(if (isDone) 0.02f else 0.06f))
-                                        .clickable {
-                                            Haptics.tick(view)
-                                            val next = if (isDone) done - item.key else done + item.key
-                                            done = next
-                                            writeDone(store, next)
-                                        }.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(20.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(if (isDone) Design.btnFill(accent) else Design.tint(0.06f))
-                                            .border(1.dp, if (isDone) Design.btnBorder(accent) else Design.border, RoundedCornerShape(50)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (isDone) {
-                                        Text(text = "✓", color = Design.btnText(accent), fontSize = Design.textCaption, fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                        // Категории в порядке магазина, товары внутри — по алфавиту (сортирует код ИИ).
+                        for ((name, list) in orderedGroups) {
+                            item(key = "head:" + name) {
                                 Text(
-                                    text = item.text,
-                                    color = if (isDone) Design.textSecondary else Design.textPrimary,
-                                    fontSize = Design.textSmall,
-                                    textDecoration = if (isDone) TextDecoration.LineThrough else null,
+                                    text = name.uppercase(),
+                                    color = Design.labelDim,
+                                    fontSize = Design.textMicro,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
                                 )
+                            }
+                            items(list, key = { it.key }) { item ->
+                                ShoppingRow(
+                                    item = item,
+                                    isDone = done.contains(item.key),
+                                    accent = accent,
+                                ) {
+                                    Haptics.tick(view)
+                                    val next = if (done.contains(item.key)) done - item.key else done + item.key
+                                    done = next
+                                    writeDone(store, next)
+                                }
                             }
                         }
                     }
@@ -396,7 +461,7 @@ fun ShoppingScreen(
                     }
                 }
 
-                if (aiItems.isNotEmpty() && aiCost.isNotBlank()) {
+                if (aiGroups.isNotEmpty() && aiCost.isNotBlank()) {
                     Text(
                         text = "Собрано ИИ · $aiCost",
                         color = Design.textSecondary,
