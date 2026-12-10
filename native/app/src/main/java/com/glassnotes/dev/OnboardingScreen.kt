@@ -137,14 +137,14 @@ fun OnboardingScreen(
         Text(
             text = "GlasNote",
             color = Design.textPrimary,
-            fontSize = 22.sp,
+            fontSize = Design.textTitle,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.size(6.dp))
         Text(
             text = "Настроим за минуту — дальше всё будет работать само",
             color = Design.textSecondary.copy(alpha = 0.85f),
-            fontSize = 13.sp,
+            fontSize = Design.textSmall,
         )
         Spacer(Modifier.size(14.dp))
         StepDots(count = 4, current = step, accent = accent)
@@ -246,7 +246,7 @@ fun OnboardingScreen(
             Text(
                 text = if (step > 0) "Назад" else "",
                 color = Design.textSecondary.copy(alpha = 0.8f),
-                fontSize = 13.sp,
+                fontSize = Design.textSmall,
                 modifier =
                     Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -258,7 +258,7 @@ fun OnboardingScreen(
             Text(
                 text = if (step < 3) "Дальше" else "Начать пользоваться",
                 color = accent,
-                fontSize = 14.sp,
+                fontSize = Design.textSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier =
                     Modifier
@@ -297,19 +297,19 @@ private fun StepCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = emoji, fontSize = 26.sp)
+            Text(text = emoji, fontSize = Design.textHeadline)
             Spacer(Modifier.size(10.dp))
-            Text(text = title, color = Design.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = title, color = Design.textPrimary, fontSize = Design.textTitle, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.size(8.dp))
             if (granted) {
-                Text(text = "✓ разрешено", color = Design.done, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "✓ разрешено", color = Design.done, fontSize = Design.textCaption, fontWeight = FontWeight.Medium)
             }
         }
         lines.forEachIndexed { index, line ->
             Text(
                 text = line,
                 color = if (index == lines.lastIndex) Design.textSecondary.copy(alpha = 0.75f) else Design.textPrimary.copy(alpha = 0.9f),
-                fontSize = 13.6.sp,
+                fontSize = Design.textSmall,
                 lineHeight = 19.sp,
             )
         }
@@ -330,7 +330,7 @@ private fun StepCard(
             Text(
                 text = primary,
                 color = if (granted) accent else Color.White,
-                fontSize = 15.sp,
+                fontSize = Design.textBody,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -338,7 +338,7 @@ private fun StepCard(
             Text(
                 text = skipLabel,
                 color = Design.textSecondary.copy(alpha = 0.8f),
-                fontSize = 13.sp,
+                fontSize = Design.textSmall,
                 textAlign = TextAlign.Center,
                 modifier =
                     Modifier
@@ -379,30 +379,30 @@ private fun ModelStep(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "🧠", fontSize = 26.sp)
+            Text(text = "🧠", fontSize = Design.textHeadline)
             Spacer(Modifier.size(10.dp))
-            Text(text = "Модель распознавания", color = Design.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = "Модель распознавания", color = Design.textPrimary, fontSize = Design.textTitle, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.size(8.dp))
             if (ready) {
-                Text(text = "✓ готова", color = Design.done, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "✓ готова", color = Design.done, fontSize = Design.textCaption, fontWeight = FontWeight.Medium)
             }
         }
         Text(
             text = "GigaAM v4 — %d МБ. Она превращает речь в текст прямо на телефоне: без интернета и без отправки звука куда-либо.".format(ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)),
             color = Design.textPrimary.copy(alpha = 0.9f),
-            fontSize = 13.6.sp,
+            fontSize = Design.textSmall,
             lineHeight = 19.sp,
         )
         Text(
             text = "Качается по Wi-Fi, с докачкой: если связь оборвётся, продолжим с того же места. Файл проверяется по SHA-256 — битая загрузка не установится.",
             color = Design.textPrimary.copy(alpha = 0.9f),
-            fontSize = 13.6.sp,
+            fontSize = Design.textSmall,
             lineHeight = 19.sp,
         )
         Text(
             text = "Если отложить: список, правка и напоминания работают, а запись голосом — нет. Скачать можно позже в настройках, там же виден прогресс.",
             color = Design.textSecondary.copy(alpha = 0.75f),
-            fontSize = 13.6.sp,
+            fontSize = Design.textSmall,
             lineHeight = 19.sp,
         )
 
@@ -410,7 +410,7 @@ private fun ModelStep(
             Text(
                 text = if (progress >= 0) "%d%% · %d из %d МБ".format(progress, (ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024) / 100) * progress, ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)) else "готовим загрузку…",
                 color = accent,
-                fontSize = 13.sp,
+                fontSize = Design.textSmall,
             )
             Box(
                 modifier =
@@ -432,17 +432,17 @@ private fun ModelStep(
             Text(
                 text = "Загрузка идёт в фоне — можно свернуть приложение и заниматься делами.",
                 color = Design.textSecondary.copy(alpha = 0.8f),
-                fontSize = 12.5.sp,
+                fontSize = Design.textCaption,
             )
         } else if (!ready && partialMb > 0) {
             Text(
                 text = "уже скачано %d МБ из %d — продолжим с этого места".format(partialMb, ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024)),
                 color = accent.copy(alpha = 0.9f),
-                fontSize = 12.5.sp,
+                fontSize = Design.textCaption,
             )
         }
         if (error != null && !downloading) {
-            Text(text = error, color = Design.stopRed, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Text(text = error, color = Design.stopRed, fontSize = Design.textCaption, lineHeight = 17.sp)
         }
 
         Box(
@@ -470,14 +470,14 @@ private fun ModelStep(
                     else -> "Скачать %d МБ".format(ru.gigapisar.model.ModelConfig.EXPECTED_MODEL_SIZE / (1024 * 1024))
                 },
                 color = if (ready) accent else Color.White,
-                fontSize = 15.sp,
+                fontSize = Design.textBody,
                 fontWeight = FontWeight.SemiBold,
             )
         }
         Text(
             text = "Разрешить работу в фоне (чтобы загрузка не прервалась)",
             color = Design.textSecondary.copy(alpha = 0.8f),
-            fontSize = 12.5.sp,
+            fontSize = Design.textCaption,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier

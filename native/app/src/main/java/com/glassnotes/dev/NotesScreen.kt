@@ -411,14 +411,14 @@ fun NotesScreen(
                     Text(
                         text = "✏️ Редактирование",
                         color = Design.textPrimary,
-                        fontSize = 17.sp,
+                        fontSize = Design.textBodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = if (aiBusy) "…" else "✨",
                         color = if (aiBusy) Design.textSecondary else accent,
-                        fontSize = 18.sp,
+                        fontSize = Design.textBodyLarge,
                         modifier =
                             Modifier
                                 .clickable(enabled = !aiBusy) {
@@ -457,7 +457,7 @@ fun NotesScreen(
                     Text(
                         text = "✕",
                         color = Design.textSecondary,
-                        fontSize = 18.sp,
+                        fontSize = Design.textBodyLarge,
                         modifier = Modifier.clickable { editNote = null }.padding(6.dp),
                     )
                 }
@@ -471,7 +471,7 @@ fun NotesScreen(
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
                 ) {
-                Text("📝 Текст", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = 12.sp)
+                Text("📝 Текст", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = Design.textCaption)
                 Spacer(Modifier.height(4.dp))
                 // Поле тянется на всё свободное место: раньше оно было min 64 dp и текст не влезал.
                 var textLines by remember { mutableStateOf(1) }
@@ -490,7 +490,7 @@ fun NotesScreen(
                         value = editText,
                         onValueChange = { editText = it },
                         onTextLayout = { textLines = it.lineCount.coerceAtLeast(1) },
-                        textStyle = TextStyle(color = Design.textPrimary, fontSize = 17.sp, lineHeight = 26.sp),
+                        textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textBodyLarge, lineHeight = 26.sp),
                         modifier =
                             Modifier
                                 .fillMaxSize()
@@ -519,16 +519,16 @@ fun NotesScreen(
                             Text(
                                 text = c.name,
                                 color = Design.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = Design.textSmall,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                             )
-                            Text(text = c.number, color = Design.textSecondary, fontSize = 11.5.sp, maxLines = 1)
+                            Text(text = c.number, color = Design.textSecondary, fontSize = Design.textMicro, maxLines = 1)
                         }
                         Text(
                             text = "✕",
                             color = Design.textSecondary,
-                            fontSize = 14.sp,
+                            fontSize = Design.textSmall,
                             modifier =
                                 Modifier.clickable {
                                     Haptics.tick(screenView)
@@ -561,14 +561,14 @@ fun NotesScreen(
                             Text(
                                 text = "Контакт откреплён: " + gone.name,
                                 color = Design.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = Design.textCaption,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
                             )
                             Text(
                                 text = "Вернуть",
                                 color = accent,
-                                fontSize = 12.5.sp,
+                                fontSize = Design.textCaption,
                                 modifier =
                                     Modifier.clickable {
                                         Haptics.tick(screenView)
@@ -595,12 +595,12 @@ fun NotesScreen(
                                     contactPickOpen = true
                                 }.padding(horizontal = 10.dp, vertical = 9.dp),
                     ) {
-                        Text("👤", fontSize = 14.sp)
+                        Text("👤", fontSize = Design.textSmall)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Прикрепить контакт из книги",
                             color = Design.textSecondary,
-                            fontSize = 13.5.sp,
+                            fontSize = Design.textSmall,
                         )
                     }
                 }
@@ -623,7 +623,7 @@ fun NotesScreen(
                 ) {
                 // #137: у категорий тоже есть очистка — и она тоже в заголовке, а не внизу.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("🏷 Категории", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = 12.sp)
+                    Text("🏷 Категории", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = Design.textCaption)
                     Spacer(Modifier.weight(1f))
                     if (editCats.isNotEmpty()) {
                         ClearIconTile {
@@ -807,7 +807,7 @@ fun NotesScreen(
                         Text(
                             text = "Сохранить",
                             color = androidx.compose.ui.graphics.Color.White,
-                            fontSize = 16.sp,
+                            fontSize = Design.textBody,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -825,7 +825,7 @@ fun NotesScreen(
                                 },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = "Отмена", color = Design.textPrimary, fontSize = 15.sp)
+                        Text(text = "Отмена", color = Design.textPrimary, fontSize = Design.textBody)
                     }
                 }
         }
@@ -838,14 +838,14 @@ fun NotesScreen(
                         Text(
                             text = "✨ Улучшенный текст",
                             color = Design.textPrimary,
-                            fontSize = 17.sp,
+                            fontSize = Design.textBodyLarge,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = "✕",
                             color = Design.textSecondary,
-                            fontSize = 18.sp,
+                            fontSize = Design.textBodyLarge,
                             modifier = Modifier.clickable(enabled = !aiBusy) { aiOpen = false }.padding(6.dp),
                         )
                     }
@@ -861,31 +861,31 @@ fun NotesScreen(
                             Text(
                                 text = "Отправляю в DeepSeek…",
                                 color = Design.textSecondary,
-                                fontSize = 15.sp,
+                                fontSize = Design.textBody,
                             )
                         } else if (aiError != null) {
                             Text(
                                 text = aiError.orEmpty(),
                                 color = Color(0xFFFF6B6B),
-                                fontSize = 15.sp,
+                                fontSize = Design.textBody,
                             )
                         } else {
                             val reply = aiReply
                             if (reply != null) {
-                                Text("Было", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = 12.sp)
+                                Text("Было", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = Design.textCaption)
                                 Spacer(Modifier.height(4.dp))
-                                Text(text = aiSource, color = Design.textPrimary.copy(alpha = 0.55f), fontSize = 15.sp)
+                                Text(text = aiSource, color = Design.textPrimary.copy(alpha = 0.55f), fontSize = Design.textBody)
                                 Spacer(Modifier.height(12.dp))
-                                Text("Станет", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = 12.sp)
+                                Text("Станет", color = Design.textSecondary.copy(alpha = 0.85f), fontSize = Design.textCaption)
                                 Spacer(Modifier.height(4.dp))
-                                Text(text = reply.text, color = Design.textPrimary, fontSize = 17.sp, lineHeight = 24.sp)
+                                Text(text = reply.text, color = Design.textPrimary, fontSize = Design.textBodyLarge, lineHeight = 24.sp)
                                 // Стоимость показанного запроса: по usage из ответа, тариф flash.
                                 reply.cost?.let { cost ->
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         text = "Запрос: $cost",
                                         color = Design.textSecondary.copy(alpha = 0.7f),
-                                        fontSize = 11.5.sp,
+                                        fontSize = Design.textMicro,
                                     )
                                 }
                                 if (aiChanges.isNotBlank()) {
@@ -893,17 +893,17 @@ fun NotesScreen(
                                     Text(
                                         text = "Что изменено" + (aiChangesCost?.let { " · " + it.money } ?: ""),
                                         color = Design.textSecondary.copy(alpha = 0.85f),
-                                        fontSize = 12.sp,
+                                        fontSize = Design.textCaption,
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    Text(text = aiChanges, color = Design.textSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                                    Text(text = aiChanges, color = Design.textSecondary, fontSize = Design.textSmall, lineHeight = 20.sp)
                                 } else if (!aiBusy) {
                                     // Отдельный платный запрос: показываем только по просьбе.
                                     Spacer(Modifier.height(10.dp))
                                     Text(
                                         text = if (aiChangesBusy) "Спрашиваю…" else "Что изменено?",
                                         color = if (aiChangesBusy) Design.textSecondary.copy(alpha = 0.6f) else accent,
-                                        fontSize = 13.sp,
+                                        fontSize = Design.textSmall,
                                         fontWeight = FontWeight.Medium,
                                         modifier =
                                             Modifier
@@ -945,7 +945,7 @@ fun NotesScreen(
                                     .clickable { aiOpen = false },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "Закрыть", color = Design.textPrimary, fontSize = 15.sp)
+                            Text(text = "Закрыть", color = Design.textPrimary, fontSize = Design.textBody)
                         }
                         Box(
                             modifier =
@@ -962,7 +962,7 @@ fun NotesScreen(
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "Применить", color = Design.onAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(text = "Применить", color = Design.onAccent, fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -985,7 +985,7 @@ fun NotesScreen(
                     Text(
                         text = "Готово",
                         color = accent,
-                        fontSize = 15.sp,
+                        fontSize = Design.textBody,
                         modifier =
                             Modifier.clickable {
                                 picker.selectedDateMillis?.let { ms ->
@@ -999,7 +999,7 @@ fun NotesScreen(
                     Text(
                         text = "Отмена",
                         color = Design.textSecondary,
-                        fontSize = 15.sp,
+                        fontSize = Design.textBody,
                         modifier = Modifier.clickable { datePickerOpen = false }.padding(8.dp),
                     )
                 },
@@ -1031,13 +1031,13 @@ fun NotesScreen(
                         Text(
                             text = "Отмена",
                             color = Design.textSecondary,
-                            fontSize = 15.sp,
+                            fontSize = Design.textBody,
                             modifier = Modifier.clickable { timePickerOpen = false }.padding(10.dp),
                         )
                         Text(
                             text = "Готово",
                             color = accent,
-                            fontSize = 15.sp,
+                            fontSize = Design.textBody,
                             fontWeight = FontWeight.SemiBold,
                             modifier =
                                 Modifier.clickable {
@@ -1117,7 +1117,7 @@ fun NotesScreen(
                             "По этому отбору ничего нет."
                         },
                     color = Design.textSecondary.copy(alpha = 0.8f),
-                    fontSize = 15.sp,
+                    fontSize = Design.textBody,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1158,7 +1158,7 @@ fun NotesScreen(
                                     NoteFilters.sectionName(section)
                                 },
                             color = Design.textSecondary.copy(alpha = 0.85f),
-                            fontSize = 13.sp,
+                            fontSize = Design.textSmall,
                             modifier =
                                 Modifier.padding(
                                     start = Design.padSide,
@@ -1336,11 +1336,11 @@ private fun ContactPickOverlay(
                     .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Контакты", color = Design.textPrimary, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Text("Контакты", color = Design.textPrimary, fontSize = Design.textBodyLarge, modifier = Modifier.weight(1f))
                 Text(
                     text = "Х",
                     color = Design.textSecondary,
-                    fontSize = 16.sp,
+                    fontSize = Design.textBody,
                     modifier =
                         Modifier.clickable {
                             Haptics.tick(view)
@@ -1353,7 +1353,7 @@ private fun ContactPickOverlay(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Design.textPrimary, fontSize = 15.sp),
+                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textBody),
                 decorationBox = { inner ->
                     Box(
                         modifier =
@@ -1370,7 +1370,7 @@ private fun ContactPickOverlay(
                             Text(
                                 text = "Поиск по имени или номеру",
                                 color = Design.textSecondary.copy(alpha = 0.7f),
-                                fontSize = 14.sp,
+                                fontSize = Design.textSmall,
                             )
                         }
                         inner()
@@ -1382,7 +1382,7 @@ private fun ContactPickOverlay(
                 Text(
                     text = "Нет доступа к контактам — разрешите его в настройках",
                     color = Design.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = Design.textSmall,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             } else {
@@ -1403,8 +1403,8 @@ private fun ContactPickOverlay(
                             ContactAvatar(contact, 34.dp, accent)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(person.name, color = Design.textPrimary, fontSize = 14.5.sp, maxLines = 1)
-                                Text(person.number, color = Design.textSecondary, fontSize = 11.5.sp, maxLines = 1)
+                                Text(person.name, color = Design.textPrimary, fontSize = Design.textBody, maxLines = 1)
+                                Text(person.number, color = Design.textSecondary, fontSize = Design.textMicro, maxLines = 1)
                             }
                         }
                     }
@@ -1543,7 +1543,7 @@ private fun HeaderCard(
                     Text(
                         text = "Заметки (" + (if (tab == "done") done else active) + ")",
                         color = Design.textPrimary,
-                        fontSize = 26.sp,
+                        fontSize = Design.textHeadline,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = (-0.3).sp,
                         maxLines = 1,
@@ -1571,7 +1571,7 @@ private fun HeaderCard(
                         Text(
                             text = active.toString(),
                             color = Design.chipText.copy(alpha = 0.82f),
-                            fontSize = 9.6.sp,
+                            fontSize = Design.textMicro,
                             fontWeight = FontWeight.Medium,
                         )
                     }
@@ -1645,7 +1645,7 @@ private fun LogoBadge(
                 .border(1.dp, Design.border, RoundedCornerShape(50)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = "🎙️", fontSize = 15.sp)
+        Text(text = "🎙️", fontSize = Design.textBody)
         Canvas(modifier = Modifier.size(28.dp)) {
             val stroke = 2.5.dp.toPx()
             val radius = (size.minDimension - stroke) / 2f
@@ -1727,7 +1727,7 @@ private fun FilterBadge(
             text = label,
             modifier = Modifier.weight(1f, fill = false),
             color = Design.chipText,
-            fontSize = 10.sp,
+            fontSize = Design.textMicro,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1735,7 +1735,7 @@ private fun FilterBadge(
         Text(
             text = "✕",
             color = Design.chipText.copy(alpha = 0.85f),
-            fontSize = 9.sp,
+            fontSize = Design.textMicro,
         )
     }
 }
@@ -1751,7 +1751,7 @@ private fun FilterChip(
     Text(
         text = label,
         color = if (selected) Design.textPrimary else Design.textSecondary.copy(alpha = 0.8f),
-        fontSize = 12.sp,
+        fontSize = Design.textCaption,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(Design.chipRadius))
@@ -1805,7 +1805,7 @@ private fun TabButton(
         Text(
             text = count.toString(),
             color = Design.textPrimary.copy(alpha = if (selected) 0.85f else 0.6f),
-            fontSize = 11.2.sp,
+            fontSize = Design.textMicro,
             fontWeight = FontWeight.Normal,
         )
     }
@@ -1839,14 +1839,14 @@ private fun SearchField(
                 Text(
                     text = "Поиск по напоминаниям...",
                     color = Design.textSecondary.copy(alpha = 0.6f),
-                    fontSize = 15.sp,
+                    fontSize = Design.textBody,
                 )
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = TextStyle(color = Design.textPrimary, fontSize = 15.sp),
+                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textBody),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -2077,8 +2077,9 @@ private fun NoteCard(
                     ).pointerInput(note.id) {
                         detectHorizontalDragGestures(
                             onDragStart = { start ->
-                                // Края карточки — зона свайпа; остальное принадлежит списку.
-                                val edge = 28.dp.toPx()
+                                // Свайп: 30 % ширины от каждого края (не меньше 72 dp). Прежние 28 dp
+                                // владелец находил только у самой рамки — на карточке 400 dp это ~7 мм.
+                                val edge = maxOf(size.width * 0.30f, 72.dp.toPx())
                                 edgeSwipe = start.x <= edge || start.x >= size.width - edge
                                 if (!edgeSwipe) return@detectHorizontalDragGestures
                                 dragging = true
@@ -2142,7 +2143,7 @@ private fun NoteCard(
         ) {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
-                    text = { Text("Копировать текст", fontSize = 15.sp) },
+                    text = { Text("Копировать текст", fontSize = Design.textBody) },
                     onClick = {
                         Haptics.longPress(view)
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(note.text))
@@ -2154,7 +2155,7 @@ private fun NoteCard(
                 Text(
                     text = "Категория",
                     color = Design.textSecondary.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
+                    fontSize = Design.textCaption,
                     modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
                 )
                 val devHere = "dev" in note.categoryIds
@@ -2162,7 +2163,7 @@ private fun NoteCard(
                     // Теги приложений — только там, где уже выбрана «Разработка».
                     if (Categories.isProject(id) && !devHere) return@forEach
                     DropdownMenuItem(
-                        text = { Text(name, fontSize = 15.sp) },
+                        text = { Text(name, fontSize = Design.textBody) },
                         onClick = {
                             Haptics.tick(view)
                             onCategory(id)
@@ -2172,7 +2173,7 @@ private fun NoteCard(
                 }
                 MenuDivider()
                 DropdownMenuItem(
-                    text = { Text(if (note.status == "done") "Вернуть в активные" else "Отметить выполненным", fontSize = 15.sp) },
+                    text = { Text(if (note.status == "done") "Вернуть в активные" else "Отметить выполненным", fontSize = Design.textBody) },
                     onClick = {
                         Haptics.tick(view)
                         onToggle()
@@ -2180,7 +2181,7 @@ private fun NoteCard(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Изменить текст", fontSize = 15.sp) },
+                    text = { Text("Изменить текст", fontSize = Design.textBody) },
                     onClick = {
                         Haptics.tick(view)
                         onEdit()
@@ -2189,7 +2190,7 @@ private fun NoteCard(
                 )
                 MenuDivider()
                 DropdownMenuItem(
-                    text = { Text("Удалить заметку", fontSize = 15.sp) },
+                    text = { Text("Удалить заметку", fontSize = Design.textBody) },
                     onClick = {
                         Haptics.longPress(view)
                         onDelete()
@@ -2201,7 +2202,7 @@ private fun NoteCard(
             Text(
                 text = note.text,
                 color = Design.textPrimary.copy(alpha = if (note.done) 0.5f else 1f),
-                fontSize = 16.sp,
+                fontSize = Design.textBody,
             )
             Spacer(Modifier.height(6.dp))
             // Бейджи карточки — как в боевом index.html (.result-datetime, .category-label,
@@ -2336,7 +2337,7 @@ private fun Badge(
         Text(
             text = text,
             color = fg,
-            fontSize = 10.sp,
+            fontSize = Design.textMicro,
             lineHeight = 12.sp,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
@@ -2384,19 +2385,19 @@ private fun EditSectionHeader(
                 .clickable { onClick() }
                 .padding(vertical = 8.dp),
     ) {
-        Text(title, color = Design.textSecondary.copy(alpha = 0.85f), fontSize = 12.sp)
+        Text(title, color = Design.textSecondary.copy(alpha = 0.85f), fontSize = Design.textCaption)
         Spacer(Modifier.width(8.dp))
         Text(
             text = value,
             color = Design.textPrimary.copy(alpha = 0.9f),
-            fontSize = 13.sp,
+            fontSize = Design.textSmall,
             modifier = Modifier.weight(1f),
         )
         if (onClear != null) {
             ClearIconTile(onClear)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text = if (open) "▾" else "▸", color = Design.textSecondary, fontSize = 13.sp)
+        Text(text = if (open) "▾" else "▸", color = Design.textSecondary, fontSize = Design.textSmall)
     }
 }
 
@@ -2505,7 +2506,7 @@ private fun WeekdayStrip(
                                 weekend -> accent.copy(alpha = 0.95f)
                                 else -> Design.textPrimary.copy(alpha = 0.9f)
                             },
-                        fontSize = 11.sp,
+                        fontSize = Design.textMicro,
                         fontWeight = if (on || weekend) FontWeight.SemiBold else FontWeight.Medium,
                     )
                     Text(
@@ -2516,7 +2517,7 @@ private fun WeekdayStrip(
                                 weekend -> accent.copy(alpha = 0.8f)
                                 else -> Design.textSecondary.copy(alpha = 0.75f)
                             },
-                        fontSize = 9.sp,
+                        fontSize = Design.textMicro,
                     )
                 }
             }
@@ -2565,7 +2566,7 @@ private fun EditTile(
     Text(
         text = text,
         color = color,
-        fontSize = 12.sp,
+        fontSize = Design.textCaption,
         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
         textAlign = TextAlign.Center,
         // #144: чипы максимально компактные — в окно редактирования должно влезать больше строк.
@@ -2641,7 +2642,7 @@ private fun HoldDeleteButton(
         Text(
             text = if (pressed) "%.1f".format(left) else "Удалить",
             color = Design.stopRed.copy(alpha = 0.95f),
-            fontSize = 15.sp,
+            fontSize = Design.textBody,
             fontWeight = FontWeight.Medium,
         )
         if (progress.value > 0f) {
@@ -2687,7 +2688,7 @@ private fun NoteSheet(
             Text(
                 text = WhenInput.display(note.datetime, note.allDay).ifEmpty { "Без даты" },
                 color = if (note.datetime == null) Design.textSecondary else Design.textPrimary,
-                fontSize = 16.sp,
+                fontSize = Design.textBody,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
@@ -2727,7 +2728,7 @@ private fun NoteSheet(
                         },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "✕", color = Design.textSecondary, fontSize = 15.sp)
+                Text(text = "✕", color = Design.textSecondary, fontSize = Design.textBody)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -2746,7 +2747,7 @@ private fun NoteSheet(
                 Text(
                     text = note.text,
                     color = Design.textPrimary.copy(alpha = if (note.done) 0.6f else 1f),
-                    fontSize = 20.sp,
+                    fontSize = Design.textTitle,
                     lineHeight = 28.sp,
                     modifier =
                         Modifier.pointerInput(note.id, note.text) {
@@ -2780,13 +2781,13 @@ private fun NoteSheet(
                             Text(
                                 text = c.name,
                                 color = Design.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = Design.textBody,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                             )
-                            Text(text = c.number, color = Design.textSecondary, fontSize = 12.sp, maxLines = 1)
+                            Text(text = c.number, color = Design.textSecondary, fontSize = Design.textCaption, maxLines = 1)
                         }
-                        Text(text = "📞", fontSize = 16.sp)
+                        Text(text = "📞", fontSize = Design.textBody)
                     }
                 }
                 if (note.categoryIds.isNotEmpty()) {

@@ -134,10 +134,12 @@ fun PanelButton(
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(if (filled) accent.copy(alpha = 0.92f) else Design.glassRgb.copy(alpha = 0.55f))
+                .background(if (filled) Design.accentFill(accent) else Design.glassRgb.copy(alpha = 0.55f))
                 .border(
                     1.dp,
-                    if (filled) Color.White.copy(alpha = 0.20f) else Design.border,
+                    // Белая рамка на белой же заливке (монохромная палитра Pixel) съедала контур:
+                    // рамка того же цвета, что и текст, но с прозрачностью.
+                    if (filled) Design.onFill(Design.accentFill(accent)).copy(alpha = 0.35f) else Design.border,
                     RoundedCornerShape(18.dp),
                 )
                 .clickable(onClick = onClick),
@@ -145,8 +147,10 @@ fun PanelButton(
     ) {
         androidx.compose.material3.Text(
             text = text,
-            color = if (filled) Color.White else Design.textPrimary,
-            fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+            // #212: цвет считается по яркости заливки, иначе белый текст на белом accent не читался.
+            color = if (filled) Design.onFill(accent.copy(alpha = 0.92f)) else Design.textPrimary,
+            fontSize = Design.textBody,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         )
     }
 }

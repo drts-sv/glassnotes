@@ -110,7 +110,7 @@ fun MorningReviewScreen(
             Text(
                 text = "🌅 Утреннее ревью",
                 color = Design.textPrimary,
-                fontSize = 22.sp,
+                fontSize = Design.textTitle,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
@@ -128,11 +128,11 @@ fun MorningReviewScreen(
                         },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = if (speaker.speaking) "⏹" else "🔊", fontSize = 16.sp)
+                Text(text = if (speaker.speaking) "⏹" else "🔊", fontSize = Design.textBody)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(text = dateText, color = Design.textSecondary, fontSize = 14.sp)
+        Text(text = dateText, color = Design.textSecondary, fontSize = Design.textSmall)
         Spacer(Modifier.height(14.dp))
 
         // Список прокручивается внутри панели: она растёт по содержимому, но не на весь экран.
@@ -148,7 +148,7 @@ fun MorningReviewScreen(
                 Text(
                     text = "На сегодня дел нет — можно выдохнуть 🙂",
                     color = Design.textSecondary,
-                    fontSize = 15.sp,
+                    fontSize = Design.textBody,
                 )
             }
             sections.forEachIndexed { index, section ->
@@ -201,18 +201,18 @@ private fun reviewGroup(
         Text(
             text = "${title.uppercase()} · ${items.size}",
             color = Design.textSecondary,
-            fontSize = 12.sp,
+            fontSize = Design.textCaption,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.5.sp,
         )
         Spacer(Modifier.height(6.dp))
         for (note in items) {
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                Text(text = mark, fontSize = 15.sp, modifier = Modifier.width(22.dp))
+                Text(text = mark, fontSize = Design.textBody, modifier = Modifier.width(22.dp))
                 Text(
                     text = note.text.ifBlank { "(без текста)" },
                     color = Design.textPrimary,
-                    fontSize = 15.sp,
+                    fontSize = Design.textBody,
                     lineHeight = 20.sp,
                 )
             }

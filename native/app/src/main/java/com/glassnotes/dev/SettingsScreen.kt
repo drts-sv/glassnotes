@@ -301,7 +301,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = "⚙️ Настройки", color = Design.textPrimary, fontSize = 17.6.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = "⚙️ Настройки", color = Design.textPrimary, fontSize = Design.textBodyLarge, fontWeight = FontWeight.SemiBold)
                     Box(
                         modifier =
                             Modifier
@@ -314,7 +314,7 @@ fun SettingsScreen(
                                 },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = "✕", color = Design.textSecondary, fontSize = 15.sp)
+                        Text(text = "✕", color = Design.textSecondary, fontSize = Design.textBody)
                     }
                 }
 
@@ -381,7 +381,7 @@ fun SettingsScreen(
                         Text(
                             text = "GigaAM v4 · ctc-e2e · int8 · 146 классов · WER 6,7 %",
                             color = Design.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = Design.textSmall,
                             fontWeight = FontWeight.Medium,
                         )
                         Spacer(Modifier.height(3.dp))
@@ -396,7 +396,7 @@ fun SettingsScreen(
                                     else -> "не скачана · %d МБ".format(fullMb)
                                 },
                             color = if (downloadError != null) Color(0xFFFF6B6B) else Design.textSecondary.copy(alpha = 0.8f),
-                            fontSize = 12.sp,
+                            fontSize = Design.textCaption,
                         )
 
                         if ((downloading || sharing) && progress >= 0) {
@@ -479,7 +479,7 @@ fun SettingsScreen(
                             text = "Модель хранится в папке, по умолчанию «Загрузки/GigaAM»: её находит и второе " +
                                 "приложение владельца, второй раз качать не нужно. Скачанное переносится в папку само.",
                             color = Design.textSecondary.copy(alpha = 0.6f),
-                            fontSize = 11.sp,
+                            fontSize = Design.textMicro,
                             lineHeight = 15.sp,
                         )
                         if (hasStorage) {
@@ -487,12 +487,12 @@ fun SettingsScreen(
                             Text(
                                 text = "лежит: $location",
                                 color = Design.textSecondary.copy(alpha = 0.5f),
-                                fontSize = 10.5.sp,
+                                fontSize = Design.textMicro,
                             )
                         }
                         downloadError?.let { err ->
                             Spacer(Modifier.height(4.dp))
-                            Text(text = err, color = Color(0xFFFF6B6B), fontSize = 11.5.sp, lineHeight = 15.sp)
+                            Text(text = err, color = Color(0xFFFF6B6B), fontSize = Design.textMicro, lineHeight = 15.sp)
                         }
                     }
 
@@ -507,7 +507,7 @@ fun SettingsScreen(
                             text = "Кнопка ✨ в редакторе просит DeepSeek сократить и причесать заметку. " +
                                 "Запрос короткий: одно сообщение туда, до 1200 токенов ответа.",
                             color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = 12.5.sp,
+                            fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
                         Row(
@@ -518,7 +518,7 @@ fun SettingsScreen(
                                 value = dsDraft,
                                 onValueChange = { dsDraft = it },
                                 singleLine = true,
-                                textStyle = TextStyle(color = Design.textPrimary, fontSize = 14.sp),
+                                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textSmall),
                                 visualTransformation =
                                     if (dsShow) androidx.compose.ui.text.input.VisualTransformation.None
                                     else androidx.compose.ui.text.input.PasswordVisualTransformation(),
@@ -557,7 +557,7 @@ fun SettingsScreen(
                                 "около 0,005 ₽ за заметку. Точную цену каждого запроса показывает " +
                                 "панель ✨, пункты «что изменено» — отдельным запросом.",
                             color = Design.textSecondary.copy(alpha = 0.55f),
-                            fontSize = 11.5.sp,
+                            fontSize = Design.textMicro,
                             lineHeight = 15.sp,
                         )
                     }
@@ -605,8 +605,8 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(text = label, color = Design.textPrimary.copy(alpha = 0.85f), fontSize = 13.6.sp)
-                                    Text(text = times[key] ?: "", color = accent, fontSize = 13.6.sp, fontWeight = FontWeight.Medium)
+                                    Text(text = label, color = Design.textPrimary.copy(alpha = 0.85f), fontSize = Design.textSmall)
+                                    Text(text = times[key] ?: "", color = accent, fontSize = Design.textSmall, fontWeight = FontWeight.Medium)
                                 }
                                 if (index < AppSettings.timeRows.size - 1) {
                                     Box(Modifier.fillMaxWidth().size(1.dp).background(Design.tint(0.03f)))
@@ -637,14 +637,14 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("⏰ Во сколько", color = Design.textPrimary.copy(alpha = 0.85f), fontSize = 13.6.sp)
-                            Text(text = reviewTime, color = accent, fontSize = 13.6.sp, fontWeight = FontWeight.Medium)
+                            Text("⏰ Во сколько", color = Design.textPrimary.copy(alpha = 0.85f), fontSize = Design.textSmall)
+                            Text(text = reviewTime, color = accent, fontSize = Design.textSmall, fontWeight = FontWeight.Medium)
                         }
                         Text(
                             text = "Утром приходит напоминание, а при первом открытии после этого времени " +
                                 "показывается список дел: просроченные, на сегодня и без срока.",
                             color = Design.textSecondary.copy(alpha = 0.7f),
-                            fontSize = 12.5.sp,
+                            fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
                     }
@@ -697,7 +697,7 @@ fun SettingsScreen(
                                 "Если в тексте есть «позвонить», контакт крепится сразу; в остальных случаях " +
                                 "спрашиваем кнопкой. Список контактов никуда не отправляется.",
                             color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = 12.5.sp,
+                            fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
                         if (!contactsGranted) {
@@ -759,7 +759,7 @@ fun SettingsScreen(
                                     else -> "системная"
                                 },
                             color = Design.labelSoft,
-                            fontSize = 11.sp,
+                            fontSize = Design.textMicro,
                         )
                         // Плотность и размытие стекла в Material-виде ничего не меняют — не показываем.
                         if (uiStyle != "material") {
@@ -821,7 +821,7 @@ fun SettingsScreen(
                                 "совпадающие заметки и добавляет новые — перед импортом чужих " +
                                 "копий лучше сделать экспорт.",
                             color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = 12.sp,
+                            fontSize = Design.textCaption,
                         )
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -837,7 +837,7 @@ fun SettingsScreen(
                                         }.padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("⬇ Экспорт", color = Design.onAccent, fontSize = 14.4.sp, fontWeight = FontWeight.SemiBold)
+                                Text("⬇ Экспорт", color = Design.onAccent, fontSize = Design.textBody, fontWeight = FontWeight.SemiBold)
                             }
                             Box(
                                 modifier =
@@ -852,7 +852,7 @@ fun SettingsScreen(
                                         }.padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("⬆ Импорт", color = Design.textPrimary, fontSize = 14.4.sp)
+                                Text("⬆ Импорт", color = Design.textPrimary, fontSize = Design.textBody)
                             }
                         }
                     }
@@ -867,7 +867,7 @@ fun SettingsScreen(
                         Text(
                             text = "GlasNote — голосовые заметки",
                             color = Design.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = Design.textSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.height(4.dp))
@@ -877,7 +877,7 @@ fun SettingsScreen(
                                 "из самой фразы. Интернет нужен только для загрузки модели и для " +
                                 "DeepSeek, если он включён.",
                             color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = 12.sp,
+                            fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
                         Spacer(Modifier.height(10.dp))
@@ -904,7 +904,7 @@ fun SettingsScreen(
                             text = "Приложение открытое, внутри — чужие библиотеки и модель. " +
                                 "Всё под свободными лицензиями:",
                             color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = 12.sp,
+                            fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -921,7 +921,7 @@ fun SettingsScreen(
                             text = "Текст лицензий MIT и Apache 2.0 — по ссылкам выше. " +
                                 "Сторонние товарные знаки принадлежат их владельцам.",
                             color = Design.textSecondary.copy(alpha = 0.5f),
-                            fontSize = 11.sp,
+                            fontSize = Design.textMicro,
                             lineHeight = 15.sp,
                         )
                     }
@@ -966,7 +966,7 @@ fun SettingsScreen(
                                     }.padding(horizontal = 14.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "Сбросить все настройки", color = Color(0xFFFF6B6B), fontSize = 14.4.sp)
+                            Text(text = "Сбросить все настройки", color = Color(0xFFFF6B6B), fontSize = Design.textBody)
                         }
                     }
 
@@ -985,13 +985,13 @@ fun SettingsScreen(
                                 }.padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = "✓ Применить", color = Design.textPrimary, fontSize = 17.6.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = "✓ Применить", color = Design.textPrimary, fontSize = Design.textBodyLarge, fontWeight = FontWeight.SemiBold)
                     }
 
                     Text(
                         text = "Сборка %s".format(BuildConfig.VERSION_NAME),
                         color = Design.textSecondary.copy(alpha = 0.45f),
-                        fontSize = 11.sp,
+                        fontSize = Design.textMicro,
                     )
                 }
             }
@@ -1027,7 +1027,7 @@ private fun GroupTitle(text: String) {
     Text(
         text = text.uppercase(),
         color = Design.labelDim,
-        fontSize = 11.2.sp,
+        fontSize = Design.textMicro,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.5.sp,
         modifier = Modifier.padding(bottom = 6.dp),
@@ -1069,7 +1069,7 @@ private fun SettingsGroup(
                 Text(
                     text = title,
                     color = Design.textPrimary,
-                    fontSize = 15.sp,
+                    fontSize = Design.textBody,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (value != null) {
@@ -1077,7 +1077,7 @@ private fun SettingsGroup(
                     Text(
                         text = value,
                         color = if (open) Design.labelDim else Design.labelSoft,
-                        fontSize = 11.sp,
+                        fontSize = Design.textMicro,
                         maxLines = if (open) 3 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1087,7 +1087,7 @@ private fun SettingsGroup(
             Text(
                 text = if (open) "▾" else "▸",
                 color = Design.textSecondary.copy(alpha = 0.7f),
-                fontSize = 13.sp,
+                fontSize = Design.textSmall,
             )
         }
         if (open) {
@@ -1125,7 +1125,7 @@ private fun SliderRow(
         Text(
             text = label,
             color = Design.textPrimary.copy(alpha = 0.85f),
-            fontSize = 13.6.sp,
+            fontSize = Design.textSmall,
             fontWeight = FontWeight.Medium,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1140,7 +1140,7 @@ private fun SliderRow(
             Text(
                 text = text,
                 color = accent,
-                fontSize = 12.5.sp,
+                fontSize = Design.textCaption,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 14.dp),
             )
@@ -1169,7 +1169,7 @@ private fun ToggleRow(
         Text(
             text = label,
             color = Design.textPrimary.copy(alpha = 0.85f),
-            fontSize = 13.2.sp,
+            fontSize = Design.textSmall,
             modifier = Modifier.weight(1f).padding(end = 10.dp),
         )
         Switch(checked = checked, onCheckedChange = onChange)
@@ -1204,7 +1204,7 @@ private fun GlyphTile(
         Text(
             text = glyph,
             color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
-            fontSize = 17.sp,
+            fontSize = Design.textBodyLarge,
         )
     }
 }
@@ -1237,7 +1237,7 @@ private fun Tile(
         Text(
             text = label,
             color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.6f),
-            fontSize = 13.sp,
+            fontSize = Design.textSmall,
             textAlign = TextAlign.Center,
         )
     }
@@ -1272,7 +1272,7 @@ private fun IconTile(
         Text(
             text = glyph,
             color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
-            fontSize = 20.sp,
+            fontSize = Design.textTitle,
         )
     }
 }
@@ -1347,10 +1347,10 @@ private fun InfoRow(label: String, value: String) {
         Text(
             text = label,
             color = Design.textSecondary.copy(alpha = 0.6f),
-            fontSize = 12.sp,
+            fontSize = Design.textCaption,
             modifier = Modifier.weight(1f),
         )
-        Text(text = value, color = Design.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(text = value, color = Design.textPrimary, fontSize = Design.textCaption, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -1371,14 +1371,14 @@ private fun LinkRow(label: String, url: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text = label, color = Design.textPrimary, fontSize = 12.8.sp)
+            Text(text = label, color = Design.textPrimary, fontSize = Design.textSmall)
             Text(
                 text = url.removePrefix("https://"),
                 color = Design.textSecondary.copy(alpha = 0.45f),
-                fontSize = 10.5.sp,
+                fontSize = Design.textMicro,
             )
         }
-        Text(text = "↗", color = Design.textSecondary.copy(alpha = 0.7f), fontSize = 14.sp)
+        Text(text = "↗", color = Design.textSecondary.copy(alpha = 0.7f), fontSize = Design.textSmall)
     }
 }
 
@@ -1399,17 +1399,17 @@ private fun LicenseRow(name: String, license: String, url: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text = name, color = Design.textPrimary, fontSize = 12.8.sp)
+            Text(text = name, color = Design.textPrimary, fontSize = Design.textSmall)
             Text(
                 text = url.removePrefix("https://"),
                 color = Design.textSecondary.copy(alpha = 0.4f),
-                fontSize = 10.5.sp,
+                fontSize = Design.textMicro,
             )
         }
         Text(
             text = license,
             color = Design.textSecondary.copy(alpha = 0.85f),
-            fontSize = 11.sp,
+            fontSize = Design.textMicro,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -1521,14 +1521,14 @@ private fun UpdateGroup(accent: Color) {
             Text(
                 text = "Установлена версия %s".format(current),
                 color = Design.textPrimary.copy(alpha = 0.9f),
-                fontSize = 13.6.sp,
+                fontSize = Design.textSmall,
             )
             Spacer(Modifier.size(4.dp))
             Text(
                 text = "Проверка идёт по последнему релизу на GitHub. Приложение не обновляется само: " +
                     "сначала оно предлагает версию, установку подтверждаешь ты.",
                 color = Design.textSecondary.copy(alpha = 0.75f),
-                fontSize = 12.5.sp,
+                fontSize = Design.textCaption,
                 lineHeight = 17.sp,
             )
             message?.let { text ->
@@ -1536,13 +1536,13 @@ private fun UpdateGroup(accent: Color) {
                 Text(
                     text = text,
                     color = if (release != null) accent else Design.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = Design.textCaption,
                     lineHeight = 17.sp,
                 )
             }
             if (busy && progress >= 0) {
                 Spacer(Modifier.size(8.dp))
-                Text(text = "скачано %d%%".format(progress), color = accent, fontSize = 12.5.sp)
+                Text(text = "скачано %d%%".format(progress), color = accent, fontSize = Design.textCaption)
                 Spacer(Modifier.size(5.dp))
                 Box(
                     modifier =
@@ -1587,7 +1587,7 @@ private fun UpdateGroup(accent: Color) {
                             else -> "Проверить обновление"
                         },
                     color = Design.onAccent,
-                    fontSize = 14.5.sp,
+                    fontSize = Design.textBody,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -1595,7 +1595,7 @@ private fun UpdateGroup(accent: Color) {
             Text(
                 text = "Все релизы на GitHub",
                 color = Design.textSecondary.copy(alpha = 0.8f),
-                fontSize = 12.5.sp,
+                fontSize = Design.textCaption,
                 modifier =
                     Modifier
                         .fillMaxWidth()

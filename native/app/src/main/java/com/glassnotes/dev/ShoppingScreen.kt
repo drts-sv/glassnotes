@@ -240,14 +240,14 @@ fun ShoppingScreen(
                     Text(
                         text = "🛒 Покупки",
                         color = Design.textPrimary,
-                        fontSize = 17.6.sp,
+                        fontSize = Design.textBodyLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "$boughtCount из ${merged.size}",
                             color = Design.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = Design.textCaption,
                         )
                         // ИИ собирает список только по нажатию — не тратит токены сам по себе.
                         Box(
@@ -265,7 +265,7 @@ fun ShoppingScreen(
                             Text(
                                 text = if (aiBusy) "…" else "✨",
                                 color = Design.textSecondary,
-                                fontSize = 15.sp,
+                                fontSize = Design.textBody,
                             )
                         }
                         Box(
@@ -280,7 +280,7 @@ fun ShoppingScreen(
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("↻", color = Design.textSecondary, fontSize = 15.sp)
+                            Text("↻", color = Design.textSecondary, fontSize = Design.textBody)
                         }
                         Box(
                             modifier =
@@ -294,7 +294,7 @@ fun ShoppingScreen(
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("✕", color = Design.textSecondary, fontSize = 15.sp)
+                            Text("✕", color = Design.textSecondary, fontSize = Design.textBody)
                         }
                     }
                 }
@@ -303,7 +303,7 @@ fun ShoppingScreen(
                     Text(
                         text = "Собираю список…",
                         color = Design.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = Design.textCaption,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -311,7 +311,7 @@ fun ShoppingScreen(
                     Text(
                         text = message,
                         color = Color(0xFFFF6B6B),
-                        fontSize = 12.sp,
+                        fontSize = Design.textCaption,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -322,7 +322,7 @@ fun ShoppingScreen(
                             "перечисляй через запятую, всё попадёт в один список. " +
                             "Кнопка ✨ соберёт и почистит список через ИИ.",
                         color = Design.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = Design.textSmall,
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 } else {
@@ -357,13 +357,13 @@ fun ShoppingScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (isDone) {
-                                        Text(text = "✓", color = Design.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(text = "✓", color = Design.onAccent, fontSize = Design.textCaption, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Text(
                                     text = item.text,
                                     color = if (isDone) Design.textSecondary else Design.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = Design.textSmall,
                                     textDecoration = if (isDone) TextDecoration.LineThrough else null,
                                 )
                             }
@@ -390,7 +390,7 @@ fun ShoppingScreen(
                         Text(
                             text = "Сбросить отметки",
                             color = Design.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = Design.textSmall,
                             fontWeight = FontWeight.Medium,
                         )
                     }
@@ -400,7 +400,7 @@ fun ShoppingScreen(
                     Text(
                         text = "Собрано ИИ · $aiCost",
                         color = Design.textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = Design.textMicro,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }

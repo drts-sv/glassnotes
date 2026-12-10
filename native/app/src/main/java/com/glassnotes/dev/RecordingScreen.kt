@@ -804,7 +804,7 @@ fun RecordingScreen(
                         else -> "Готов записывать"
                     },
                 color = Design.textPrimary,
-                fontSize = 16.sp,
+                fontSize = Design.textBody,
                 modifier = Modifier.padding(top = 10.dp),
             )
 
@@ -976,7 +976,7 @@ fun RecordingScreen(
                     "⚙ подбор уровня · заметок %d".format(notesCount)
                 },
                 color = Design.textSecondary.copy(alpha = 0.55f),
-                fontSize = 12.sp,
+                fontSize = Design.textCaption,
                 modifier =
                     Modifier.clickable {
                         Haptics.tick(hapticView)
@@ -1000,7 +1000,7 @@ fun RecordingScreen(
                                     notesCount,
                                 ),
                         color = Design.textSecondary.copy(alpha = 0.8f),
-                        fontSize = 11.sp,
+                        fontSize = Design.textMicro,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     if (!geometryLogged) {
@@ -1084,12 +1084,12 @@ private fun ParamSlider(
             Text(
                 text = label,
                 color = Design.textSecondary.copy(alpha = 0.85f),
-                fontSize = 12.sp,
+                fontSize = Design.textCaption,
             )
             Text(
                 text = "%.2f".format(value),
                 color = accent,
-                fontSize = 12.sp,
+                fontSize = Design.textCaption,
             )
         }
         Slider(
@@ -1146,21 +1146,21 @@ private fun AskContactOverlay(
             Text(
                 text = if (single) "Прикрепить контакт?" else "Кого прикрепить?",
                 color = Design.textPrimary,
-                fontSize = 17.sp,
+                fontSize = Design.textBodyLarge,
                 modifier = Modifier.padding(top = 10.dp),
             )
             if (single) {
                 Text(
                     text = "%s · %s".format(contacts.first().name, contacts.first().number),
                     color = Design.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = Design.textSmall,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             } else {
                 Text(
                     text = "В книге несколько человек с этой фамилией",
                     color = Design.textSecondary.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
+                    fontSize = Design.textCaption,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -1191,13 +1191,13 @@ private fun AskContactOverlay(
                                 Text(
                                     text = c.name,
                                     color = Design.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = Design.textSmall,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = c.number,
                                     color = Design.textSecondary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = Design.textMicro,
                                     maxLines = 1,
                                 )
                             }
@@ -1209,7 +1209,7 @@ private fun AskContactOverlay(
                 Text(
                     text = "закроется через %d с".format(secondsLeft),
                     color = Design.textSecondary.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
+                    fontSize = Design.textMicro,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -1228,7 +1228,7 @@ private fun AskContactOverlay(
                             .clickable { onAttach(null) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Не надо", color = Design.textPrimary, fontSize = 14.sp)
+                    Text("Не надо", color = Design.textPrimary, fontSize = Design.textSmall)
                 }
                 Box(
                     modifier =
@@ -1243,7 +1243,7 @@ private fun AskContactOverlay(
                     Text(
                         text = if (single) "Прикрепить" else "Первый",
                         color = Design.onAccent,
-                        fontSize = 14.sp,
+                        fontSize = Design.textSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -1291,14 +1291,14 @@ private fun AskCategoryOverlay(
                         "Куда отнести заметку?"
                     },
                 color = Design.textPrimary,
-                fontSize = 18.sp,
+                fontSize = Design.textBodyLarge,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             if (secondsLeft > 0) {
                 Text(
                     text = "закроется через %d с".format(secondsLeft),
                     color = Design.textSecondary.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
+                    fontSize = Design.textCaption,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -1336,7 +1336,7 @@ private fun AskCategoryOverlay(
             Text(
                 text = "Без категории",
                 color = Design.textSecondary,
-                fontSize = 14.sp,
+                fontSize = Design.textSmall,
                 modifier =
                     Modifier
                         .padding(top = 14.dp)

@@ -1021,7 +1021,7 @@ private fun ScreenTab(
     Text(
         text = title,
         color = if (selected) onAccent(accent) else Design.textSecondary.copy(alpha = 0.75f),
-        fontSize = 14.sp,
+        fontSize = Design.textSmall,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(10.dp))
