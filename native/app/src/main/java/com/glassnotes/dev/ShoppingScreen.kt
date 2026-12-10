@@ -56,9 +56,9 @@ internal data class ShoppingItem(
     val text: String,
 )
 
-/** Тексты заметок категории «Покупки» — сырьё для ИИ. */
-internal fun shoppingTexts(store: NotesStore): List<String> {
-    val texts = ArrayList<String>()
+/** Заметки категории «Покупки»: id и текст. id нужен, чтобы убрать заметку после переноса. */
+internal fun shoppingNotes(store: NotesStore): List<Pair<Long, String>> {
+    val out = ArrayList<Pair<Long, String>>()
     for (line in store.recent(1000)) {
         val json = runCatching { JSONObject(line) }.getOrNull() ?: continue
         val cats = json.optJSONArray("categoryIds") ?: continue
@@ -68,9 +68,37 @@ internal fun shoppingTexts(store: NotesStore): List<String> {
         }
         if (!isShopping) continue
         val text = json.optString("text").trim()
-        if (text.length >= 2) texts.add(text)
+        if (text.length >= 2) out.add(json.optLong("id") to text)
     }
-    return texts
+    return out
+}
+
+/** Тексты заметок категории «Покупки» — сырьё для ИИ. */
+internal fun shoppingTexts(store: NotesStore): List<String> = shoppingNotes(store).map { it.second }
+
+/** Исходные заметки, из которых собран текущий ИИ-список, — страховка на случай отката. */
+internal const val SHOPPING_RAW_KV = "shopping_raw"
+
+/**
+ * Зафиксировать собранный список: сохранить группы, убрать исходные заметки категории «Покупки».
+ * Тексты заметок остаются в kv, чтобы перенос можно было отменить. Возвращает число убранных заметок.
+ * Вызывается только после успешного ответа ИИ — иначе список потерялся бы вместе с заметками.
+ */
+internal fun commitShopping(
+    store: NotesStore,
+    reply: DeepSeek.ShoppingReply,
+    notes: List<Pair<Long, String>>,
+): Int {
+    writeAiGroups(store, reply.groups)
+    store.setKv(SHOPPING_RAW_KV, JSONArray(notes.map { it.second }).toString())
+    for ((id, _) in notes) store.remove(id)
+    // Старые отметки относились к прежним названиям групп — оставляем только те,
+    // что ещё существуют в новом списке, иначе счётчик «собрано» живёт своей жизнью.
+    val alive = reply.groups.flatMap { g -> g.items.map { g.name + "|" + it.lowercase() } }.toSet()
+    val done = readDone(store)
+    val kept = done.filter { it in alive }.toSet()
+    if (kept.size != done.size) writeDone(store, kept)
+    return notes.size
 }
 
 /**
@@ -224,6 +252,7 @@ fun ShoppingScreen(
     var aiBusy by remember { mutableStateOf(false) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var aiCost by remember { mutableStateOf("") }
+    var showDone by remember { mutableStateOf(false) }
 
     // Перечитываем заметки при открытии и по кнопке «↻»: пока экран открыт, могли записать новую.
     LaunchedEffect(reload) {
@@ -262,10 +291,18 @@ fun ShoppingScreen(
         out
     }
 
-    // Купленное уходит вниз внутри своей категории: в магазине нужен список того, что ещё взять.
-    val orderedGroups = mergedGroups.map { (name, list) -> name to list.sortedBy { done.contains(it.key) } }
+    // Купленное в магазине не нужно: отмеченные пункты скрываем, но оставляем счётчик и
+    // переключатель «Собранное», чтобы отметку можно было снять.
     val allItems = mergedGroups.flatMap { it.second }
     val boughtCount = allItems.count { done.contains(it.key) }
+    val pendingGroups = mergedGroups.map { (name, list) -> name to list.filter { !done.contains(it.key) } }
+        .filter { it.second.isNotEmpty() }
+    val shownGroups =
+        if (showDone && boughtCount > 0) {
+            pendingGroups + ("Собранное" to allItems.filter { done.contains(it.key) })
+        } else {
+            pendingGroups
+        }
 
     fun collectWithAi() {
         if (aiBusy) return
@@ -273,18 +310,21 @@ fun ShoppingScreen(
         aiError = null
         scope.launch {
             val key = ApiKeyStore.load(context, DeepSeek.KEY).orEmpty()
-            val texts = withContext(Dispatchers.IO) { shoppingTexts(store) }
+            val notes = withContext(Dispatchers.IO) { shoppingNotes(store) }
+            val texts = notes.map { it.second }
             runCatching { withContext(Dispatchers.IO) { DeepSeek.shopping(key, texts) } }
                 .onSuccess { reply ->
-                    withContext(Dispatchers.IO) { writeAiGroups(store, reply.groups) }
+                    val removed = withContext(Dispatchers.IO) { commitShopping(store, reply, notes) }
                     aiGroups = reply.groups
+                    items = withContext(Dispatchers.IO) { readShoppingItems(store) }
                     aiCost = reply.cost?.money.orEmpty()
                     Log.i(
                         SHOPPING_TAG,
-                        "покупки ИИ: категорий %d, товаров %d из %d заметок%s".format(
+                        "покупки ИИ: категорий %d, товаров %d из %d заметок, заметок убрано %d%s".format(
                             reply.groups.size,
                             reply.items.size,
                             texts.size,
+                            removed,
                             if (aiCost.isBlank()) "" else ", $aiCost",
                         ),
                     )
@@ -325,11 +365,23 @@ fun ShoppingScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "$boughtCount из ${allItems.size}",
-                            color = Design.textSecondary,
-                            fontSize = Design.textCaption,
-                        )
+                        // Счётчик — заодно переключатель «Собранное»: тап показывает отметки.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (showDone) Design.selectedFill(accent) else Design.tint(0.06f))
+                                    .clickable(enabled = boughtCount > 0) {
+                                        Haptics.tick(view)
+                                        showDone = !showDone
+                                    }.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "$boughtCount из ${allItems.size}",
+                                color = if (showDone) Design.selectedText(accent) else Design.textSecondary,
+                                fontSize = Design.textCaption,
+                            )
+                        }
                         // ИИ собирает список только по нажатию — не тратит токены сам по себе.
                         Box(
                             modifier =
@@ -407,12 +459,20 @@ fun ShoppingScreen(
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 } else {
+                    if (shownGroups.isEmpty()) {
+                        Text(
+                            text = "Всё собрано. Тап по счётчику покажет отмеченное.",
+                            color = Design.textSecondary,
+                            fontSize = Design.textSmall,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         // Категории в порядке магазина, товары внутри — по алфавиту (сортирует код ИИ).
-                        for ((name, list) in orderedGroups) {
+                        for ((name, list) in shownGroups) {
                             item(key = "head:" + name) {
                                 Text(
                                     // «В Магнит» — как написано, категории — капсом.

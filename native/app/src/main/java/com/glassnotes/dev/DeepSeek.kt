@@ -61,7 +61,8 @@ object DeepSeek {
      */
     const val SYSTEM_SHOPPING =
         "Turn Russian shopping notes into a grouped shopping list.\n" +
-            "- Start each group with a heading line ending with a colon.\n" +
+            "- Every product must be listed under a heading line that ends with a colon. " +
+            "A list without headings is invalid.\n" +
             "- If a note says where to buy, the heading is \"В <store>\", for example \"В Магнит:\" " +
             "or \"В Фикс Прайс:\"; those products go under it.\n" +
             "- Products without a store go under a category heading: Овощи и фрукты, Молочное, " +
@@ -70,6 +71,9 @@ object DeepSeek {
             "count exactly as spoken; never move a quantity to another product.\n" +
             "- Merge duplicates, drop verbs, requests and speech noise. Add nothing. Answer in " +
             "Russian, only the list, no comments."
+
+    /** Запас по выходным токенам: заголовки групп тоже стоят денег. */
+    private const val SHOP_HEADROOM = 120
 
     /** Категории в порядке обхода магазина; «Прочее» — для того, что модель не разложила. */
     val shopCategories =
@@ -111,7 +115,7 @@ object DeepSeek {
         if (body.isBlank()) throw Failure("Нет заметок с тегом «Покупки» — нечего собирать")
         // Ответ короче входа: категория + товары одной строкой. Лимит от длины заметок,
         // чтобы не платить за возможное «размышление вслух» длинным полем.
-        val limit = (body.length / 3 + 80).coerceIn(160, 800)
+        val limit = (body.length / 3 + SHOP_HEADROOM).coerceIn(200, 800)
         val answer = ask(key, SYSTEM_SHOPPING, body, EXPLAIN_TIMEOUT_MS, limit, temperature = 0f)
         Log.i(TAG, "ответ покупок:\n" + answer.text.take(1500))
         val groups = parseShopping(answer.text)
@@ -136,15 +140,9 @@ object DeepSeek {
         var looseName: String? = null
         val marker = Regex("^[ \\t]*([-*•·]|[0-9]{1,2}[).:])[ \\t]*")
 
-        fun target(): MutableList<String> =
-            when {
-                store != null -> stores.getOrPut(store!!) { ArrayList() }
-                cat != null -> cats.getOrPut(cat!!) { ArrayList() }
-                else -> loose.getOrPut(looseName ?: "Прочее") { ArrayList() }
-            }
+        fun target(name: String): MutableList<String> = cats.getOrPut(name) { ArrayList() }
 
         fun addItems(tail: String) {
-            val bucket = target()
             // Десятичная запятая — часть товара («1,5 л»): на время разбиения подменяем её,
             // иначе «ряженка — 0,5 л» распадается на «ряженка 0» и «5 л».
             val guarded = tail.replace(Regex("(\\d),(\\d)")) { it.groupValues[1] + "\u0001" + it.groupValues[2] }
@@ -154,7 +152,15 @@ object DeepSeek {
                         .replace(Regex("\\s+"), " ")
                         .replace(" — ", " ")
                         .trimEnd(':')
-                if (item.length in 2..80) bucket.add(item)
+                if (item.length !in 2..80) continue
+                when {
+                    store != null -> stores.getOrPut(store!!) { ArrayList() }.add(item)
+                    cat != null -> cats.getOrPut(cat!!) { ArrayList() }.add(item)
+                    looseName != null -> loose.getOrPut(looseName!!) { ArrayList() }.add(item)
+                    // Заголовка нет — раскладываем по словарю сами: модель иногда отдаёт
+                    // сплошной список, и тогда весь экран был бы одной группой «Прочее».
+                    else -> target(categorize(item) ?: "Прочее").add(item)
+                }
             }
         }
 
@@ -207,6 +213,36 @@ object DeepSeek {
         ordered.addAll(finish(cats.toList().filter { (name, _) -> name !in shopCategories }))
         ordered.addAll(finish(loose.toList()))
         return ordered
+    }
+
+    /**
+     * Категория товара по названию — запасной путь, когда модель не расставила заголовки.
+     * Слова по корням: так покрываются падежи («творога», «молока») без морфологии.
+     */
+    private fun categorize(item: String): String? {
+        val t = item.lowercase()
+        fun has(vararg roots: String) = roots.any { t.contains(it) }
+        return when {
+            has("масло сливочн", "сливочное масло") -> "Молочное"
+            has("молок", "кефир", "ряженк", "сметан", "творог", "сыр", "йогурт", "снежок", "сливк",
+                "простокваш", "бифидок", "яйц") -> "Молочное"
+            has("куриц", "курин", "фарш", "сосиск", "колбас", "сардельк", "мясо", "свинин",
+                "говядин", "индейк", "рыб", "сельд", "форел", "скумбри", "треск") -> "Мясо и рыба"
+            has("хлеб", "батон", "булк", "лаваш", "багет", "пирог", "печень", "вафл", "сушк",
+                "сухар", "пряник", "торт") -> "Хлеб и выпечка"
+            has("яблок", "банан", "помидор", "томат", "огур", "картош", "картофел", "морков",
+                "капуст", "апельсин", "мандарин", "виноград", "груш", "лимон", "перец", "петрушк",
+                "укроп", "чеснок", "свекл", "кабач", "зелень", "авокадо", "киви") -> "Овощи и фрукты"
+            has("конфет", "шоколад", "зефир", "мармелад", "мед", "мёд", "варень", "пломбир") -> "Сладости"
+            has("вода", "сок", "чай", "кофе", "квас", "кола", "лимонад", "пиво", "вино",
+                "минеральн", "компот", "морс") -> "Напитки"
+            has("мыло", "порошок", "шампун", "зубн", "чистящ", "средство", "губк", "тряпк",
+                "мешк", "туалетн", "салфет", "гель", "отбелив", "кондиционер") -> "Бытовая химия"
+            has("пельмен", "вареник", "мороженое", "заморозк") -> "Заморозка"
+            has("макарон", "спагетти", "рис", "гречк", "круп", "сахар", "соль", "мук", "майонез",
+                "кетчуп", "специ", "овсян", "хлопья", "консерв", "масло", "уксус", "соус") -> "Бакалея"
+            else -> null
+        }
     }
 
     /** Название категории от модели → канон; null, если это не категория. */

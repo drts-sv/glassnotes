@@ -532,11 +532,32 @@ class MainActivity : ComponentActivity() {
             Thread {
                 val store = NotesStore(this)
                 val custom = intent.getStringExtra("shopping_ai_text")?.takeIf { it.isNotBlank() }
+                // Тестовая заметка категории «Покупки» из base64 — проверка переноса с удалением.
+                intent.getStringExtra("shopping_seed_b64")?.let { b64 ->
+                    val seed = String(android.util.Base64.decode(b64, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+                    val id = store.add(seed, "shopping")
+                    Log.i(TAG, "shopping_ai_test: тестовая заметка %d добавлена".format(id))
+                }
                 val texts = if (custom != null) listOf(custom) else shoppingTexts(store)
+                // Восстановление списка из бэкапа ПК: json групп в base64.
+                intent.getStringExtra("shopping_ai_json_b64")?.let { b64 ->
+                    val json = String(android.util.Base64.decode(b64, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+                    store.setKv("shopping_ai", json)
+                    Log.i(TAG, "shopping_ai_test: список восстановлен из json, %d символов".format(json.length))
+                }
                 Log.i(TAG, "shopping_ai_test: заметок «Покупки» — %d".format(texts.size))
                 runCatching { DeepSeek.shopping(ApiKeyStore.load(this, DeepSeek.KEY).orEmpty(), texts) }
                     .onSuccess { reply ->
-                        if (custom == null) writeAiGroups(store, reply.groups)
+                        if (custom == null) {
+                            if (intent.getBooleanExtra("shopping_ai_commit", false)) {
+                                // Прежний список кладём в резерв, чтобы тест его не стёр безвозвратно.
+                                store.getKv("shopping_ai")?.let { store.setKv("shopping_ai_backup", it) }
+                                val removed = commitShopping(store, reply, shoppingNotes(store))
+                                Log.i(TAG, "shopping_ai_test: заметок «Покупки» убрано — %d".format(removed))
+                            } else {
+                                writeAiGroups(store, reply.groups)
+                            }
+                        }
                         Log.i(
                             TAG,
                             "shopping_ai_test: категорий %d, товаров %d, цена %s".format(
