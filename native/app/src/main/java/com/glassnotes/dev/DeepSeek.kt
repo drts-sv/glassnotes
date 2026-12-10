@@ -60,15 +60,14 @@ object DeepSeek {
      * Сортировку по алфавиту делает код (бесплатно), поэтому в промпте её не просим.
      */
     const val SYSTEM_SHOPPING =
-        "Turn Russian shopping notes into a grouped shopping list.\n" +
-            "- Every product must be listed under a heading line that ends with a colon. " +
-            "A list without headings is invalid.\n" +
-            "- If a note says where to buy, the heading is \"В <store>\", for example \"В Магнит:\" " +
-            "or \"В Фикс Прайс:\"; those products go under it.\n" +
-            "- Products without a store go under a category heading: Овощи и фрукты, Молочное, " +
-            "Мясо и рыба, Хлеб и выпечка, Бакалея, Заморозка, Напитки, Сладости, Бытовая химия.\n" +
-            "- One product per line, the line starts with \"- \". Keep quantity, weight and pack " +
-            "count exactly as spoken; never move a quantity to another product.\n" +
+        "Turn Russian shopping notes into a shopping list.\n" +
+            "- If a store is named next to products, print a heading line \"В <store>:\" and list " +
+            "those products under it, one per line starting with \"- \".\n" +
+            "- A store heading covers only the products named with it: never move other products " +
+            "to it.\n" +
+            "- All remaining products go under one heading \"Прочее:\".\n" +
+            "- Keep quantity, weight and pack count exactly as spoken; never move a quantity to " +
+            "another product.\n" +
             "- Merge duplicates, drop verbs, requests and speech noise. Add nothing. Answer in " +
             "Russian, only the list, no comments."
 
@@ -80,6 +79,7 @@ object DeepSeek {
         listOf(
             "Овощи и фрукты",
             "Молочное",
+            "Яйца",
             "Мясо и рыба",
             "Хлеб и выпечка",
             "Бакалея",
@@ -176,7 +176,9 @@ object DeepSeek {
                     looseName = null
                     val resolved = matchCategory(name)
                     when {
-                        name.startsWith("В ", ignoreCase = true) -> store = name
+                        name.startsWith("В ", ignoreCase = true) -> store = normalizeStore(name)
+                        // «Прочее» — не категория, а «разложи сам»: товар идёт в categorize().
+                        resolved == "Прочее" -> cat = null
                         resolved != null -> cat = resolved
                         else -> looseName = name
                     }
@@ -199,9 +201,10 @@ object DeepSeek {
         }
 
         val ru = java.text.Collator.getInstance(java.util.Locale("ru", "RU"))
+        // Товар попадает в одну группу: магазин идёт первым, поэтому при повторе выигрывает он.
+        val seen = HashSet<String>()
         fun finish(pairs: List<Pair<String, MutableList<String>>>): List<ShoppingGroup> =
             pairs.mapNotNull { (name, items) ->
-                val seen = HashSet<String>()
                 val sorted = items.filter { seen.add(it.lowercase()) }.sortedWith(ru)
                 if (sorted.isEmpty()) null else ShoppingGroup(name, sorted)
             }
@@ -216,6 +219,31 @@ object DeepSeek {
     }
 
     /**
+     * «В «Магните»» → «В Магнит»: кавычки и падеж убираем, чтобы заголовок магазина
+     * не зависел от того, как модель его процитировала.
+     */
+    private fun normalizeStore(head: String): String {
+        val inner =
+            head.dropWhile { it == 'В' || it == 'в' || it == ' ' }
+                .trim()
+                .trim('"', '«', '»', ' ')
+        val l = inner.lowercase()
+        val name =
+            when {
+                l.startsWith("магнит") -> "Магнит"
+                l.startsWith("фикс") -> "Фикс Прайс"
+                l.startsWith("пятёр") || l.startsWith("пятер") -> "Пятёрочку"
+                l.contains("лента") -> "Ленту"
+                l.startsWith("ашан") -> "Ашан"
+                l.startsWith("перекрёст") || l.startsWith("перекрест") -> "Перекрёсток"
+                l.startsWith("дикси") -> "Дикси"
+                l.startsWith("верный") -> "Верный"
+                else -> inner.replaceFirstChar { it.uppercase() }
+            }
+        return "В $name"
+    }
+
+    /**
      * Категория товара по названию — запасной путь, когда модель не расставила заголовки.
      * Слова по корням: так покрываются падежи («творога», «молока») без морфологии.
      */
@@ -225,7 +253,8 @@ object DeepSeek {
         return when {
             has("масло сливочн", "сливочное масло") -> "Молочное"
             has("молок", "кефир", "ряженк", "сметан", "творог", "сыр", "йогурт", "снежок", "сливк",
-                "простокваш", "бифидок", "яйц") -> "Молочное"
+                "простокваш", "бифидок") -> "Молочное"
+            has("яйц", "яиц") -> "Яйца"
             has("куриц", "курин", "фарш", "сосиск", "колбас", "сардельк", "мясо", "свинин",
                 "говядин", "индейк", "рыб", "сельд", "форел", "скумбри", "треск") -> "Мясо и рыба"
             has("хлеб", "батон", "булк", "лаваш", "багет", "пирог", "печень", "вафл", "сушк",
@@ -251,6 +280,7 @@ object DeepSeek {
         val h = head.lowercase().trim()
         // «Бытовая химия», «бытхим», «химия» — все к одному.
         if (h.contains("хим")) return "Бытовая химия"
+        if (h.contains("яйц") || h.contains("яиц")) return "Яйца"
         shopCategories.firstOrNull { it.lowercase() == h }?.let { return it }
         // «Овощи», «Молочка», «Мясное» — сравниваем по первому слову.
         return shopCategories.firstOrNull { cat ->
