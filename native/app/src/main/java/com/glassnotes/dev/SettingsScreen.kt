@@ -308,6 +308,9 @@ fun SettingsScreen(
         ) {
             // Material: настройки на весь экран, как системные настройки Pixel. Стекло — карточка 420×700.
             val m3sheet = Design.style == "material"
+            // Окно диалога по высоте wrap_content: fillMaxSize внутри получает бесконечность и список
+            // вылезает за экран без прокрутки. Поэтому высоту задаём явно — по экрану.
+            val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
             // Insets: полноэкранный лист не должен уезжать под статус-бар и панель навигации.
             val m3sheetInsets = if (m3sheet) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
             Column(
@@ -315,7 +318,9 @@ fun SettingsScreen(
                     Modifier
                         .then(
                             if (m3sheet) {
-                                Modifier.fillMaxSize()
+                                // Экран минус запас под статус-бар и панель навигации: окно диалога
+                                // центрируется, поэтому высокий лист обрезался бы сверху и снизу.
+                                Modifier.fillMaxWidth().height(screenH - 56.dp)
                             } else {
                                 Modifier.padding(16.dp).widthIn(max = 420.dp).heightIn(max = 700.dp)
                             },
@@ -337,8 +342,8 @@ fun SettingsScreen(
                         ).padding(
                             start = if (m3sheet) 20.dp else 24.dp,
                             end = if (m3sheet) 20.dp else 24.dp,
-                            top = if (m3sheet) 36.dp else 28.8.dp,
-                            bottom = if (m3sheet) 36.dp else 28.8.dp,
+                            top = if (m3sheet) 16.dp else 28.8.dp,
+                            bottom = if (m3sheet) 16.dp else 28.8.dp,
                         ).then(m3sheetInsets),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
