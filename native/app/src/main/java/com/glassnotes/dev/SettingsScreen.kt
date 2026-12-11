@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -305,6 +308,8 @@ fun SettingsScreen(
         ) {
             // Material: настройки на весь экран, как системные настройки Pixel. Стекло — карточка 420×700.
             val m3sheet = Design.style == "material"
+            // Insets: полноэкранный лист не должен уезжать под статус-бар и панель навигации.
+            val m3sheetInsets = if (m3sheet) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
             Column(
                 modifier =
                     Modifier
@@ -334,7 +339,7 @@ fun SettingsScreen(
                             end = if (m3sheet) 20.dp else 24.dp,
                             top = if (m3sheet) 36.dp else 28.8.dp,
                             bottom = if (m3sheet) 36.dp else 28.8.dp,
-                        ),
+                        ).then(m3sheetInsets),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
                 Row(
@@ -365,7 +370,7 @@ fun SettingsScreen(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     // ---------- 🎨 Оформление ----------
