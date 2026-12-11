@@ -945,24 +945,48 @@ fun RecordingScreen(
             ) {
                 for (category in recordingCategories(selectedCategory)) {
                     val selected = selectedCategory == category.id
+                    val m3 = Design.style == "material"
                     Box(
                         modifier =
                             Modifier
-                                .clip(RoundedCornerShape(Design.chipRadius))
-                                .background(category.color.copy(alpha = if (selected) 0.45f else 0.24f))
-                                .border(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = category.color.copy(alpha = if (selected) 1f else 0.55f),
-                                    shape = RoundedCornerShape(Design.chipRadius),
+                                .clip(if (m3) Design.chipShape() else RoundedCornerShape(Design.chipRadius))
+                                .background(
+                                    // M3: tonal-капсула без обводки — цвет категории только подложкой.
+                                    category.color.copy(
+                                        alpha =
+                                            if (m3) {
+                                                if (selected) 0.32f else 0.14f
+                                            } else {
+                                                if (selected) 0.45f else 0.24f
+                                            },
+                                    ),
+                                ).then(
+                                    if (m3) {
+                                        Modifier
+                                    } else {
+                                        Modifier.border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = category.color.copy(alpha = if (selected) 1f else 0.55f),
+                                            shape = RoundedCornerShape(Design.chipRadius),
+                                        )
+                                    },
                                 ).clickable {
                                     Haptics.tick(hapticView)
                                     selectedCategory = if (selected) null else category.id
                                     Log.i(TAG, "категория выбрана: %s".format(selectedCategory ?: "нет"))
-                                }.defaultMinSize(minHeight = Design.chipMinHeight)
-                                .padding(horizontal = Design.chipPadH, vertical = Design.chipPadV),
+                                }.defaultMinSize(minHeight = if (m3) 48.dp else Design.chipMinHeight)
+                                .padding(
+                                    horizontal = if (m3) 18.dp else Design.chipPadH,
+                                    vertical = if (m3) 11.dp else Design.chipPadV,
+                                ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = category.name, color = Design.textPrimary, fontSize = Design.chipFont)
+                        Text(
+                            text = category.name,
+                            color = if (m3) { if (selected) Design.textPrimary else Design.textPrimary.copy(alpha = 0.9f) } else Design.textPrimary,
+                            fontSize = Design.chipFont,
+                            fontWeight = if (m3 && selected) FontWeight.Medium else FontWeight.Normal,
+                        )
                     }
                 }
             }

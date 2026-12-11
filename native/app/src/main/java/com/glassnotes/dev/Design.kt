@@ -282,8 +282,19 @@ object Design {
     fun selectedBorder(accent: Color): Color =
         pick(accent.copy(alpha = 0.25f), accent.copy(alpha = 0.25f)) { Color.Transparent }
 
-    /** Скругление карточки: в Material — 18 dp как в CallScribe, в стекле — прежние 14 dp. */
-    fun cardRadius(): Dp = if (style == "material") 18.dp else 14.dp
+    /** Скругление карточки: в Material — 24 dp (M3 Expressive, как карточки Pixel), в стекле — 14 dp. */
+    fun cardRadius(): Dp = if (style == "material") 24.dp else 14.dp
+
+    /** М3: контейнер чипа/сегмента — «капсула». В стекле — прежние 14 dp. */
+    fun chipShape(): androidx.compose.foundation.shape.RoundedCornerShape =
+        if (style == "material") {
+            androidx.compose.foundation.shape.RoundedCornerShape(50)
+        } else {
+            androidx.compose.foundation.shape.RoundedCornerShape(chipRadius)
+        }
+
+    /** М3: крупный заголовок экрана (displaySmall 30 sp платформы Pixel). */
+    val textDisplay = 30.sp
 
     /**
      * Фон карточки списка. В стекле — градиент «парящего» стекла (верх плотнее, низ прозрачнее),

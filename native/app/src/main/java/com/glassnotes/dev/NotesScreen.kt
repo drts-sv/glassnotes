@@ -1,7 +1,8 @@
 package com.glassnotes.dev
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -1090,15 +1091,9 @@ fun NotesScreen(
             onTab = { tab = it },
         )
 
-        // Вариант 3: шапка отделена от ленты линией во всю ширину экрана.
+        // M3: шапка не отделена линией — воздух держит отступ (как на Pixel в «Задачах»).
         if (Design.style == "material") {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Design.tint(0.28f)),
-            )
+            Spacer(Modifier.height(6.dp))
         }
 
         if (searchOpen) {
@@ -1436,6 +1431,8 @@ private fun RecordButton(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val material = Design.style == "material"
+    val scheme = Design.m3()
     Box(
         modifier =
             modifier
@@ -1445,11 +1442,15 @@ private fun RecordButton(
                     Modifier
                         .androidxShadow()
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Design.glassRgb.copy(alpha = 0.55f))
-                        .border(
-                            width = 1.dp,
-                            color = Design.border,
-                            shape = androidx.compose.foundation.shape.CircleShape,
+                        .background(
+                            if (material) {
+                                // M3: FAB на primaryContainer, плоский, без обводки.
+                                scheme?.primaryContainer ?: Design.accentDefault
+                            } else {
+                                Design.glassRgb.copy(alpha = 0.55f)
+                            },
+                        ).then(
+                            if (material) Modifier else Modifier.border(1.dp, Design.border, CircleShape),
                         ).clickable {
                             Haptics.longPress(view)
                             onClick()
@@ -1460,7 +1461,10 @@ private fun RecordButton(
         Image(
             painter = painterResource(R.drawable.ic_mic),
             contentDescription = "Записать",
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Design.textPrimary),
+            colorFilter =
+                androidx.compose.ui.graphics.ColorFilter.tint(
+                    if (material) scheme?.onPrimaryContainer ?: Design.textPrimary else Design.textPrimary,
+                ),
             modifier = Modifier.size((sizeDp * 0.48f).dp),
         )
     }
@@ -1551,9 +1555,9 @@ private fun HeaderCard(
                     Text(
                         text = "Заметки (" + (if (tab == "done") done else active) + ")",
                         color = Design.textPrimary,
-                        fontSize = Design.textHeadline,
+                        fontSize = Design.textDisplay,
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = (-0.3).sp,
+                        letterSpacing = (-0.5).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1614,16 +1618,26 @@ private fun HeaderCard(
             }
         }
 
-        // .tabs: полоса стекла 0.55 на всю ширину карточки, зазор 1px, низ повторяет радиус 21.
+        // M3: сегментированная кнопка в капсуле — контейнер surfaceContainer, выбранный сегмент
+        // secondaryContainer. Стеклянный вид оставлен как был.
+        val m3tabs = Design.style == "material"
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = if (Design.style == "material") 4.dp else 6.dp)
-                    .background(
-                        if (Design.style == "material") Design.tint(0.04f) else Design.glassRgb.copy(alpha = 0.55f),
+                    .padding(top = if (m3tabs) 6.dp else 6.dp)
+                    .then(
+                        if (m3tabs) {
+                            Modifier
+                                .padding(horizontal = 2.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Design.groupSurface)
+                                .padding(3.dp)
+                        } else {
+                            Modifier.background(Design.glassRgb.copy(alpha = 0.55f))
+                        },
                     ),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (m3tabs) 3.dp else 1.dp),
         ) {
             TabButton("Активные", active, tab == "active", accent, Modifier.weight(1f)) { onTab("active") }
             TabButton("Выполнено", done, tab == "done", accent, Modifier.weight(1f), doneTab = true) {
@@ -1691,10 +1705,16 @@ private fun HeaderButton(
     Box(
         modifier =
             Modifier
-                .size(if (material) 40.dp else 28.dp)
+                .size(if (material) 44.dp else 28.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Design.tint(if (selected) 0.16f else if (material) 0.04f else 0.06f))
-                .then(
+                .background(
+                    if (material) {
+                        // M3: иконка-действие без плашки; выбранная — тональный контейнер.
+                        if (selected) Design.selectedFill(Design.accentDefault) else Color.Transparent
+                    } else {
+                        Design.tint(if (selected) 0.16f else 0.06f)
+                    },
+                ).then(
                     if (material) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(50)),
                 ).clickable {
                     Haptics.tick(view)
@@ -1782,37 +1802,53 @@ private fun TabButton(
     onClick: () -> Unit,
 ) {
     val view = LocalView.current
-    // .tab: padding 11x4, 0.76rem/600, без своего радиуса (низ карточки задаёт радиус),
-    // активная — сплошной акцент, «Выполнено» — зелёный #1f8f4d под белый текст.
+    // Стекло: .tab — padding 11x4, активная сплошным акцентом, «Выполнено» — зелёным.
+    // M3: сегмент капсулы, активный — secondaryContainer, остальные прозрачные.
+    val material = Design.style == "material"
+    val scheme = Design.m3()
     Row(
         modifier =
             modifier
-                .clip(RoundedCornerShape(0.dp))
+                .clip(if (material) RoundedCornerShape(50) else RoundedCornerShape(0.dp))
                 .background(
                     when {
                         !selected -> Color.Transparent
+                        material -> scheme?.secondaryContainer ?: Color(0xFF2E7CF6)
                         doneTab -> Color(0xFF1F8F4D)
-                        // «Активные» — всегда синим (#108), «Выполнено» — зелёным, независимо от акцента темы.
                         else -> Color(0xFF2E7CF6)
                     },
                 )
                 .clickable {
                     Haptics.tick(view)
                     onClick()
-                }.padding(horizontal = 4.dp, vertical = if (Design.style == "material") 3.dp else 8.dp),
+                }.padding(horizontal = 4.dp, vertical = if (material) 11.dp else 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            color = Design.textPrimary,
-            fontSize = if (Design.style == "material") 12.sp else 12.16.sp,
-            fontWeight = FontWeight.SemiBold,
+            color =
+                if (material) {
+                    if (selected) scheme?.onSecondaryContainer ?: Design.textPrimary else Design.textSecondary
+                } else {
+                    Design.textPrimary
+                },
+            fontSize = if (material) 14.sp else 12.16.sp,
+            fontWeight = if (material) FontWeight.Medium else FontWeight.SemiBold,
         )
         Spacer(Modifier.width(5.dp))
         Text(
             text = count.toString(),
-            color = Design.textPrimary.copy(alpha = if (selected) 0.85f else 0.6f),
+            color =
+                if (material) {
+                    if (selected) {
+                        (scheme?.onSecondaryContainer ?: Design.textPrimary).copy(alpha = 0.75f)
+                    } else {
+                        Design.textSecondary.copy(alpha = 0.8f)
+                    }
+                } else {
+                    Design.textPrimary.copy(alpha = if (selected) 0.85f else 0.6f)
+                },
             fontSize = Design.textMicro,
             fontWeight = FontWeight.Normal,
         )
@@ -1948,15 +1984,16 @@ private fun NoteCard(
     }
 
     val categoryColor = note.categoryIds.firstOrNull()?.let { Categories.colors[it] }
-    // В Material строка идёт от края до края (вид списка CallScribe): скругления и рамки нет.
-    val shape = if (Design.style == "material") RoundedCornerShape(0.dp) else RoundedCornerShape(Design.cardRadius())
+    // M3 Expressive: карточка с отступами 12 dp и скруглением 24 dp, как карточки Pixel.
+    val material = Design.style == "material"
+    val shape = RoundedCornerShape(if (material) Design.cardRadius() else Design.cardRadius())
 
     // Фон карточки: в стекле — градиент «парящего» стекла, в Material — поверхность M3.
 
     val progressRight = (offsetX / swipeThreshold).coerceIn(0f, 1f)
     val progressLeft = (-offsetX / swipeThreshold).coerceIn(0f, 1f)
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = if (material) 12.dp else 0.dp)) {
         // Подсказка «выполнено» под карточкой — слева.
         Box(
             modifier = Modifier.matchParentSize().padding(horizontal = 10.dp),
@@ -2060,7 +2097,7 @@ private fun NoteCard(
                         spotColor = Color.Black.copy(alpha = 0.50f),
                     ).clip(shape)
                     .background(Design.cardBrush()).then(
-                        if (categoryColor != null) {
+                        if (categoryColor != null && !material) {
                             // «Разработка» — синий #4D6BFE: при 0.14/0.18 на стекле он почти не
                             // читается (в отличие от красного «Важного»), поэтому у dev плотнее.
                             val catAlpha =
@@ -2070,6 +2107,19 @@ private fun NoteCard(
                                     if (Design.light) 0.14f else 0.18f
                                 }
                             Modifier.background(categoryColor.copy(alpha = catAlpha))
+                        } else if (categoryColor != null) {
+                            // M3: карточка остаётся поверхностью схемы, категорию держит
+                            // цветная полоска у левого края — как метки дня в Pixel Calendar.
+                            Modifier.drawBehind {
+                                val w = 4.dp.toPx()
+                                val inset = 12.dp.toPx()
+                                drawRoundRect(
+                                    color = categoryColor,
+                                    topLeft = Offset(0f, inset),
+                                    size = Size(w, size.height - inset * 2f),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f),
+                                )
+                            }
                         } else {
                             Modifier
                         },

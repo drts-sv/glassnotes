@@ -360,10 +360,20 @@ fun ShoppingScreen(
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()
                         .heightIn(max = 700.dp)
-                        .clip(RoundedCornerShape(40.dp))
-                        .background(Design.glassRgb.copy(alpha = 0.94f))
-                        .border(1.dp, Design.border, RoundedCornerShape(40.dp))
-                        .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
+                        .clip(RoundedCornerShape(if (Design.style == "material") 28.dp else 40.dp))
+                        .background(
+                            if (Design.style == "material") {
+                                Design.m3()?.surfaceContainerHigh ?: Design.glassRgb
+                            } else {
+                                Design.glassRgb.copy(alpha = 0.94f)
+                            },
+                        ).then(
+                            if (Design.style == "material") {
+                                Modifier
+                            } else {
+                                Modifier.border(1.dp, Design.border, RoundedCornerShape(40.dp))
+                            },
+                        ).padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),

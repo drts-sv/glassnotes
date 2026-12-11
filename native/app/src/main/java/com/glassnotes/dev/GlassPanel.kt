@@ -99,10 +99,12 @@ fun GlassPanel(
                                 Design.glassRgb.copy(alpha = 0.96f)
                             },
                         )
-                        .border(
-                            1.dp,
-                            Design.border,
-                            RoundedCornerShape(if (Design.style == "material") 28.dp else 26.dp),
+                        .then(
+                            if (Design.style == "material") {
+                                Modifier
+                            } else {
+                                Modifier.border(1.dp, Design.border, RoundedCornerShape(26.dp))
+                            },
                         )
                         // Тап внутри панели не должен её закрывать.
                         .clickable(
@@ -133,22 +135,39 @@ fun PanelButton(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (filled) Design.btnFill(accent) else Design.glassRgb.copy(alpha = 0.55f))
-                .border(
-                    1.dp,
-                    // Белая рамка на белой же заливке (монохромная палитра Pixel) съедала контур:
-                    // рамка того же цвета, что и текст, но с прозрачностью.
-                    if (filled) Design.btnBorder(accent) else Design.border,
-                    RoundedCornerShape(18.dp),
-                )
-                .clickable(onClick = onClick),
+                .clip(RoundedCornerShape(if (Design.style == "material") 26.dp else 18.dp))
+                .background(
+                    when {
+                        Design.style == "material" && filled -> Design.m3()?.primary ?: Design.btnFill(accent)
+                        Design.style == "material" -> Design.m3()?.secondaryContainer ?: Design.glassRgb
+                        filled -> Design.btnFill(accent)
+                        else -> Design.glassRgb.copy(alpha = 0.55f)
+                    },
+                ).then(
+                    if (Design.style == "material") {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            1.dp,
+                            // Белая рамка на белой же заливке (монохромная палитра Pixel) съедала контур:
+                            // рамка того же цвета, что и текст, но с прозрачностью.
+                            if (filled) Design.btnBorder(accent) else Design.border,
+                            RoundedCornerShape(18.dp),
+                        )
+                    },
+                ).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.Text(
             text = text,
             // #212: цвет считается по яркости заливки, иначе белый текст на белом accent не читался.
-            color = if (filled) Design.btnText(accent) else Design.textPrimary,
+            color =
+                when {
+                    Design.style == "material" && filled -> Design.m3()?.onPrimary ?: Design.btnText(accent)
+                    Design.style == "material" -> Design.m3()?.onSecondaryContainer ?: Design.textPrimary
+                    filled -> Design.btnText(accent)
+                    else -> Design.textPrimary
+                },
             fontSize = Design.textBody,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         )
