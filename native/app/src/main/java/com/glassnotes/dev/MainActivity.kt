@@ -546,7 +546,17 @@ class MainActivity : ComponentActivity() {
                     Log.i(TAG, "shopping_ai_test: список восстановлен из json, %d символов".format(json.length))
                 }
                 Log.i(TAG, "shopping_ai_test: заметок «Покупки» — %d".format(texts.size))
-                runCatching { DeepSeek.shopping(ApiKeyStore.load(this, DeepSeek.KEY).orEmpty(), texts) }
+                // Первичный разбор силами приложения: ИИ зовём, только если он ничего не нашёл.
+                val local = ShoppingLocal.groups(texts)
+                Log.i(TAG, "shopping_ai_test: локально категорий %d, товаров %d".format(local.size, local.sumOf { it.items.size }))
+                local.forEach { g -> Log.i(TAG, "shopping_local|" + g.name + "|" + g.items.joinToString(" · ")) }
+                val attempt =
+                    if (local.isNotEmpty()) {
+                        Result.success(DeepSeek.ShoppingReply(local))
+                    } else {
+                        runCatching { DeepSeek.shopping(ApiKeyStore.load(this, DeepSeek.KEY).orEmpty(), texts) }
+                    }
+                attempt
                     .onSuccess { reply ->
                         if (custom == null) {
                             if (intent.getBooleanExtra("shopping_ai_commit", false)) {

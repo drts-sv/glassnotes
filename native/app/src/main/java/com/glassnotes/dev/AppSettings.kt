@@ -17,6 +17,8 @@ object AppSettings {
     /** Удержание свайпа: сколько держать за порогом, чтобы сработало действие. */
     const val HOLD_DONE_SEC = "holdDoneSec"
     const val HOLD_DELETE_SEC = "holdDeleteSec"
+    /** Зона свайпа от края карточки, % ширины экрана. Временная настройка — подобрать под палец. */
+    const val SWIPE_EDGE_PCT = "swipeEdgePct"
     const val CAT_SHEET_SEC = "catSheetTimerSec"
     const val ASK_CATEGORY = "askCategory"
     const val VOICE_CATEGORY = "voiceCategory"
@@ -40,6 +42,7 @@ object AppSettings {
     // Выполнение подтверждается быстрее удаления: удалить случайно дороже.
     const val DEFAULT_HOLD_DONE_SEC = 2
     const val DEFAULT_HOLD_DELETE_SEC = 3
+    const val DEFAULT_SWIPE_EDGE_PCT = 30
     const val DEFAULT_CAT_SHEET_SEC = 3
     const val DEFAULT_GLASS_ALPHA = 80
     const val DEFAULT_APP_VEIL = 35

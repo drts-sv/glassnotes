@@ -1184,6 +1184,14 @@ fun NotesScreen(
                         },
                         onOpen = { sheetNote = note },
                         onEdit = { openEditor(note) },
+                        // Зона свайпа настраивается в настройках: край ловится по доле ширины карточки.
+                        swipeEdgePct =
+                            AppSettings.num(
+                                store,
+                                AppSettings.SWIPE_EDGE_PCT,
+                                AppSettings.DEFAULT_SWIPE_EDGE_PCT.toFloat(),
+                                5f..60f,
+                            ),
                         holdDoneSec =
                             AppSettings.num(store, AppSettings.HOLD_DONE_SEC, AppSettings.DEFAULT_HOLD_DONE_SEC.toFloat(), 0f..10f),
                         holdDeleteSec =
@@ -1885,6 +1893,7 @@ private fun NoteCard(
     onDelete: () -> Unit,
     holdDoneSec: Float = 2f,
     holdDeleteSec: Float = 3f,
+    swipeEdgePct: Float = AppSettings.DEFAULT_SWIPE_EDGE_PCT.toFloat(),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -2074,12 +2083,13 @@ private fun NoteCard(
                                 shape,
                             )
                         },
-                    ).pointerInput(note.id) {
+                    ).pointerInput(note.id, swipeEdgePct) {
                         detectHorizontalDragGestures(
                             onDragStart = { start ->
-                                // Свайп: 30 % ширины от каждого края (не меньше 72 dp). Прежние 28 dp
-                                // владелец находил только у самой рамки — на карточке 400 dp это ~7 мм.
-                                val edge = maxOf(size.width * 0.30f, 72.dp.toPx())
+                                // Свайп: доля ширины карточки от каждого края (по умолчанию 30 %, не
+                                // меньше 96 dp). Владелец подбирает долю ползунком в настройках:
+                                // 28 dp ловилось только у самой рамки, 30 % — тоже «узко».
+                                val edge = maxOf(size.width * (swipeEdgePct / 100f), 96.dp.toPx())
                                 edgeSwipe = start.x <= edge || start.x >= size.width - edge
                                 if (!edgeSwipe) return@detectHorizontalDragGestures
                                 dragging = true
@@ -2665,8 +2675,9 @@ private fun HoldDeleteButton(
 /**
  * Лист просмотра заметки — стеклянная панель **адаптивной высоты** (просьба владельца 12.11.2026):
  * растёт по содержимому, но не на весь экран; подложка размыта системным блюром.
- * Кнопки широкие, в нижней части панели: «🔊 Озвучить», «✏️ Изменить», «Отмена».
- * Удаление — удержанием маленькой кнопки, чтобы не сработало случайно.
+ *
+ * В виде Material You 3 — как лист снизу: ручка перетаскивания, крупная дата со статусом,
+ * разделитель под шапкой, tonal-чипы категорий и иконки действий внизу.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -2683,20 +2694,57 @@ private fun NoteSheet(
     val view = LocalView.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    GlassPanel(accent = accent, onDismiss = onClose, maxHeightFraction = 0.86f) {
+    // Material You 3: лист снизу — ручка, крупный заголовок, тонкие разделители,
+    // tonal-чипы категорий и tonal-кнопки. Стеклянный вид остаётся для стиля «glass».
+    val m3 = Design.style == "material"
+    GlassPanel(accent = accent, onDismiss = onClose, maxHeightFraction = 0.88f) {
+        if (m3) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Design.textSecondary.copy(alpha = 0.40f)),
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = WhenInput.display(note.datetime, note.allDay).ifEmpty { "Без даты" },
-                color = if (note.datetime == null) Design.textSecondary else Design.textPrimary,
-                fontSize = Design.textBody,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = WhenInput.display(note.datetime, note.allDay).ifEmpty { "Без даты" },
+                    color = if (note.datetime == null) Design.textSecondary else Design.textPrimary,
+                    fontSize = Design.textBodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                // Статус строкой под датой: точка + слово, как в M3-списках.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 3.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(7.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (note.done) Design.textSecondary.copy(alpha = 0.60f) else accent),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (note.done) "Выполнено" else "Активна",
+                        color = Design.textSecondary,
+                        fontSize = Design.textCaption,
+                    )
+                }
+            }
             // #101: озвучка — компактной иконкой в заголовке, без текста и широкой кнопки.
             Box(
                 modifier =
                     Modifier
-                        .size(34.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(50))
                         .background(accent.copy(alpha = if (speaking) 0.28f else 0.12f))
                         .clickable {
@@ -2712,14 +2760,14 @@ private fun NoteSheet(
                         androidx.compose.ui.graphics.ColorFilter.tint(
                             if (speaking) accent else Design.textPrimary,
                         ),
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier =
                     Modifier
-                        .size(34.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Design.tint(0.07f))
                         .clickable {
@@ -2731,7 +2779,19 @@ private fun NoteSheet(
                 Text(text = "✕", color = Design.textSecondary, fontSize = Design.textBody)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        if (m3) {
+            // Разделитель под шапкой — как у M3-листа: текст отделён от служебной строки.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp)
+                        .height(1.dp)
+                        .background(Design.border),
+            )
+        } else {
+            Spacer(Modifier.height(10.dp))
+        }
 
         // Текст прокручивается внутри и имеет потолок: панель растёт по содержимому,
         // но длинная заметка не распирает её на весь экран.
@@ -2747,8 +2807,9 @@ private fun NoteSheet(
                 Text(
                     text = note.text,
                     color = Design.textPrimary.copy(alpha = if (note.done) 0.6f else 1f),
-                    fontSize = Design.textTitle,
-                    lineHeight = 28.sp,
+                    fontSize = if (m3) Design.textBodyLarge else Design.textTitle,
+                    fontWeight = if (m3) FontWeight.Normal else null,
+                    lineHeight = if (m3) 27.sp else 28.sp,
                     modifier =
                         Modifier.pointerInput(note.id, note.text) {
                             detectTapGestures(
@@ -2791,15 +2852,37 @@ private fun NoteSheet(
                     }
                 }
                 if (note.categoryIds.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(14.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         note.categoryIds.forEach { id ->
-                            Badge(
-                                text = Categories.title(id) ?: id,
-                                fg = Design.chipText.copy(alpha = 0.95f),
-                                bg = (Categories.colors[id] ?: Design.textSecondary).copy(alpha = 0.38f),
-                                bold = true,
-                            )
+                            val color = Categories.colors[id] ?: Design.textSecondary
+                            if (m3) {
+                                // M3-чип: скругление 8, tonal-заливка цветом категории.
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(color.copy(alpha = 0.16f))
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                ) {
+                                    Text(
+                                        text = Categories.title(id) ?: id,
+                                        color = Design.textPrimary.copy(alpha = 0.90f),
+                                        fontSize = Design.textCaption,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            } else {
+                                Badge(
+                                    text = Categories.title(id) ?: id,
+                                    fg = Design.chipText.copy(alpha = 0.95f),
+                                    bg = color.copy(alpha = 0.38f),
+                                    bold = true,
+                                )
+                            }
                         }
                     }
                 }
@@ -2815,7 +2898,8 @@ private fun NoteSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PanelButton("✏️ Изменить", accent, Modifier.weight(1f)) {
+            // Владелец: подпись «Изменить» не влезала в кнопку — оставляем только иконку.
+            PanelButton("✏️", accent, Modifier.weight(0.6f), filled = true) {
                 Haptics.tick(view)
                 onEdit()
             }

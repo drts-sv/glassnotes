@@ -119,6 +119,18 @@ fun SettingsScreen(
         )
     }
 
+    // Зона свайпа от края карточки, % ширины. Временная настройка: владелец подбирает под палец.
+    var swipeEdgePct by remember {
+        mutableFloatStateOf(
+            AppSettings.num(
+                store,
+                AppSettings.SWIPE_EDGE_PCT,
+                AppSettings.DEFAULT_SWIPE_EDGE_PCT.toFloat(),
+                5f..60f,
+            ),
+        )
+    }
+
     // Сколько дней хранить выполненные заметки: 0 — не удалять (заметка #68).
     var doneRetention by remember {
         mutableFloatStateOf(
@@ -654,7 +666,11 @@ fun SettingsScreen(
                     // ---------- ⏱ Таймеры ----------
                     SettingsGroup(
                         "⏱ Таймеры",
-                        "держ. %.1f с вправо · %.1f с влево".format(holdDoneSec, holdDeleteSec),
+                        "держ. %.1f с вправо · %.1f с влево · край %d%%".format(
+                            holdDoneSec,
+                            holdDeleteSec,
+                            swipeEdgePct.roundToInt(),
+                        ),
                         openTimers,
                         { openTimers = !openTimers },
                     ) {
@@ -666,6 +682,20 @@ fun SettingsScreen(
                         }
                         SliderRow("Удержание свайпа влево (удалить)", holdDeleteSec, 0f..10f, 19, "%.1f с".format(holdDeleteSec), accent, { holdDeleteSec = it }) {
                             store.setKv(AppSettings.HOLD_DELETE_SEC, "%.1f".format(java.util.Locale.US, holdDeleteSec))
+                        }
+                        // Зона свайпа: доля ширины карточки от каждого края. Временная настройка —
+                        // подобрать ширину под палец, потом убрать.
+                        SliderRow(
+                            "Зона свайпа от края",
+                            swipeEdgePct,
+                            5f..60f,
+                            10,
+                            "%d%%".format(swipeEdgePct.roundToInt()),
+                            accent,
+                            { swipeEdgePct = it },
+                        ) {
+                            store.setKv(AppSettings.SWIPE_EDGE_PCT, swipeEdgePct.roundToInt().toString())
+                            Log.i(TAG, "настройки: зона свайпа %d%%".format(swipeEdgePct.roundToInt()))
                         }
                         SliderRow("Таймер сплэша категорий", catSheetSec, 0f..15f, 29, "%.1f с".format(catSheetSec), accent, { catSheetSec = it }) {
                             store.setKv(AppSettings.CAT_SHEET_SEC, "%.1f".format(java.util.Locale.US, catSheetSec))
@@ -1008,6 +1038,7 @@ private fun resetAll(store: NotesStore) {
         mutableListOf(
             AppSettings.GLASS_ALPHA, AppSettings.APP_VEIL, AppSettings.BG_BLUR,
             AppSettings.HOLD_DONE_SEC, AppSettings.HOLD_DELETE_SEC, AppSettings.CAT_SHEET_SEC,
+            AppSettings.SWIPE_EDGE_PCT,
             AppSettings.ASK_CATEGORY, AppSettings.VOICE_CATEGORY, AppSettings.FILLER,
             AppSettings.REVIEW_ENABLED, Reminders.REVIEW_TIME_KEY,
             "dbWindow", "noiseGate", "curve", "threads", "silenceSec", "fabPos",

@@ -199,7 +199,7 @@ private fun ShoppingRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Design.tint(if (isDone) 0.02f else 0.06f))
+                .background(Design.tint(if (isDone) 0.015f else 0.06f))
                 .clickable(onClick = onToggle)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -220,7 +220,8 @@ private fun ShoppingRow(
         }
         Text(
             text = item.text,
-            color = if (isDone) Design.textSecondary else Design.textPrimary,
+            // Купленное зачёркнуто и затенено, но остаётся на месте — снять отметку можно тапом.
+            color = if (isDone) Design.textSecondary.copy(alpha = 0.55f) else Design.textPrimary,
             fontSize = Design.textSmall,
             textDecoration = if (isDone) TextDecoration.LineThrough else null,
         )
@@ -252,7 +253,7 @@ fun ShoppingScreen(
     var aiBusy by remember { mutableStateOf(false) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var aiCost by remember { mutableStateOf("") }
-    var showDone by remember { mutableStateOf(false) }
+    var aiSource by remember { mutableStateOf("") }
 
     // Перечитываем заметки при открытии и по кнопке «↻»: пока экран открыт, могли записать новую.
     LaunchedEffect(reload) {
@@ -291,47 +292,58 @@ fun ShoppingScreen(
         out
     }
 
-    // Купленное в магазине не нужно: отмеченные пункты скрываем, но оставляем счётчик и
-    // переключатель «Собранное», чтобы отметку можно было снять.
+    // Купленное не прячем и не удаляем: оно остаётся на месте — зачёркнутое и приглушённое.
+    val shownGroups = mergedGroups
     val allItems = mergedGroups.flatMap { it.second }
     val boughtCount = allItems.count { done.contains(it.key) }
-    val pendingGroups = mergedGroups.map { (name, list) -> name to list.filter { !done.contains(it.key) } }
-        .filter { it.second.isNotEmpty() }
-    val shownGroups =
-        if (showDone && boughtCount > 0) {
-            pendingGroups + ("Собранное" to allItems.filter { done.contains(it.key) })
-        } else {
-            pendingGroups
-        }
 
-    fun collectWithAi() {
+    /**
+     * Собрать список из заметок. Сначала разбор силами приложения (бесплатно, без сети),
+     * и только если он не нашёл ни одного товара — платный DeepSeek.
+     */
+    fun collectList() {
         if (aiBusy) return
         aiBusy = true
         aiError = null
         scope.launch {
-            val key = ApiKeyStore.load(context, DeepSeek.KEY).orEmpty()
             val notes = withContext(Dispatchers.IO) { shoppingNotes(store) }
             val texts = notes.map { it.second }
-            runCatching { withContext(Dispatchers.IO) { DeepSeek.shopping(key, texts) } }
-                .onSuccess { reply ->
-                    val removed = withContext(Dispatchers.IO) { commitShopping(store, reply, notes) }
-                    aiGroups = reply.groups
-                    items = withContext(Dispatchers.IO) { readShoppingItems(store) }
-                    aiCost = reply.cost?.money.orEmpty()
-                    Log.i(
-                        SHOPPING_TAG,
-                        "покупки ИИ: категорий %d, товаров %d из %d заметок, заметок убрано %d%s".format(
-                            reply.groups.size,
-                            reply.items.size,
-                            texts.size,
-                            removed,
-                            if (aiCost.isBlank()) "" else ", $aiCost",
-                        ),
-                    )
-                }.onFailure { e ->
-                    aiError = e.message ?: "не получилось собрать список"
-                    Log.w(SHOPPING_TAG, "покупки ИИ: " + aiError)
-                }
+            val local = withContext(Dispatchers.Default) { ShoppingLocal.groups(texts) }
+            Log.i(SHOPPING_TAG, "покупки: локально категорий %d из %d заметок".format(local.size, texts.size))
+            var reply = DeepSeek.ShoppingReply(local)
+            var source = "на телефоне"
+            var failure: String? = null
+            if (local.isEmpty()) {
+                // Словарь не узнал ни одного товара — только тогда платим за модель.
+                val key = ApiKeyStore.load(context, DeepSeek.KEY).orEmpty()
+                runCatching { withContext(Dispatchers.IO) { DeepSeek.shopping(key, texts) } }
+                    .onSuccess {
+                        reply = it
+                        source = "ИИ"
+                    }.onFailure { e -> failure = e.message ?: "не получилось собрать список" }
+            }
+            if (failure != null) {
+                aiError = failure
+                Log.w(SHOPPING_TAG, "покупки: " + failure)
+                aiBusy = false
+                return@launch
+            }
+            val removed = withContext(Dispatchers.IO) { commitShopping(store, reply, notes) }
+            aiGroups = reply.groups
+            items = withContext(Dispatchers.IO) { readShoppingItems(store) }
+            aiCost = reply.cost?.money.orEmpty()
+            aiSource = source
+            Log.i(
+                SHOPPING_TAG,
+                "покупки (%s): категорий %d, товаров %d из %d заметок, заметок убрано %d%s".format(
+                    source,
+                    reply.groups.size,
+                    reply.items.size,
+                    texts.size,
+                    removed,
+                    if (aiCost.isBlank()) "" else ", $aiCost",
+                ),
+            )
             aiBusy = false
         }
     }
@@ -365,20 +377,17 @@ fun ShoppingScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Счётчик — заодно переключатель «Собранное»: тап показывает отметки.
+                        // Счётчик собранного — только индикатор: отмеченное видно в списке зачёркнутым.
                         Box(
                             modifier =
                                 Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (showDone) Design.selectedFill(accent) else Design.tint(0.06f))
-                                    .clickable(enabled = boughtCount > 0) {
-                                        Haptics.tick(view)
-                                        showDone = !showDone
-                                    }.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    .background(Design.tint(0.06f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Text(
                                 text = "$boughtCount из ${allItems.size}",
-                                color = if (showDone) Design.selectedText(accent) else Design.textSecondary,
+                                color = Design.textSecondary,
                                 fontSize = Design.textCaption,
                             )
                         }
@@ -390,9 +399,9 @@ fun ShoppingScreen(
                                     .clip(RoundedCornerShape(50))
                                     .background(if (aiBusy) Design.tint(0.02f) else Design.tint(0.06f))
                                     .clickable {
-                                        Haptics.tick(view)
-                                        collectWithAi()
-                                    },
+                                                Haptics.tick(view)
+                                                collectList()
+                                            },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -453,20 +462,13 @@ fun ShoppingScreen(
                     Text(
                         text = "Список пуст. Запиши покупки голосом с тегом «Покупки» — " +
                             "перечисляй через запятую, всё попадёт в один список. " +
-                            "Кнопка ✨ соберёт список по категориям через ИИ.",
+                            "Кнопка ✨ разложит их по категориям: сначала на телефоне, " +
+                            "ИИ вызывается только если разобрать не удалось.",
                         color = Design.textSecondary,
                         fontSize = Design.textSmall,
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 } else {
-                    if (shownGroups.isEmpty()) {
-                        Text(
-                            text = "Всё собрано. Тап по счётчику покажет отмеченное.",
-                            color = Design.textSecondary,
-                            fontSize = Design.textSmall,
-                            modifier = Modifier.padding(vertical = 16.dp),
-                        )
-                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -524,9 +526,9 @@ fun ShoppingScreen(
                     }
                 }
 
-                if (aiGroups.isNotEmpty() && aiCost.isNotBlank()) {
+                if (aiGroups.isNotEmpty() && aiSource.isNotBlank()) {
                     Text(
-                        text = "Собрано ИИ · $aiCost",
+                        text = if (aiCost.isBlank()) "Собрано $aiSource" else "Собрано $aiSource · $aiCost",
                         color = Design.textSecondary,
                         fontSize = Design.textMicro,
                         modifier = Modifier.padding(top = 8.dp),
