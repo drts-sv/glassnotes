@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,7 @@ import ru.gigapisar.audio.AudioRecorder
 import ru.gigapisar.model.ModelManager
 import ru.gigapisar.speech.GigaAmOnnxRecognizer
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private const val TAG = "GlasNotesDev"
 
@@ -811,6 +813,19 @@ fun RecordingScreen(
                 modifier = Modifier.padding(top = 10.dp),
             )
 
+            // Остаток записи — крупными цифрами прямо в центре кнопки (просьба владельца:
+            // «без таймера и квадратика, цифры секунд по центру»).
+            val digitsPaint =
+                remember {
+                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface =
+                            android.graphics.Typeface.create(
+                                "sans-serif-medium",
+                                android.graphics.Typeface.BOLD,
+                            )
+                    }
+                }
             // Кнопка записи: красная полупрозрачная с рамкой и свечением по уровню.
             Box(
                 modifier = Modifier.padding(top = 28.dp).size(Design.fab),
@@ -836,20 +851,8 @@ fun RecordingScreen(
                         radius = glowRadius,
                     )
 
-                    // Кольцо — обратный отсчёт остатка записи (#102): полное кольцо в начале,
-                    // к нулю — предел сегмента. Цвет гуще по мере приближения к концу.
-                    val ringInset = 6.dp.toPx()
-                    val ringTopLeft = Offset(ringInset * 0.5f, ringInset * 0.5f)
-                    val leftFrac = (1f - (seconds / recordMaxSec)).coerceIn(0f, 1f)
-                    drawArc(
-                        color = accent.copy(alpha = 0.85f),
-                        startAngle = -90f,
-                        sweepAngle = 360f * leftFrac,
-                        useCenter = false,
-                        topLeft = ringTopLeft,
-                        size = Size(size.width - ringInset, size.height - ringInset),
-                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                    )
+                    // Кольца-таймера больше нет: остаток показывают цифры в центре кнопки.
+                    // В стеклянном виде кольцо остаётся — там оно часть оформления.
 
                     // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
                     val glyphColor =
@@ -859,12 +862,16 @@ fun RecordingScreen(
                             Design.stopRed
                         }
                     if (recording) {
-                        val side = 30.dp.toPx()
-                        drawRoundRect(
-                            color = glyphColor,
-                            topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
-                            size = Size(side, side),
-                            cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                        // Секунды, оставшиеся до предела записи (он продлевается, пока идёт речь).
+                        val leftSec = (recordMaxSec - seconds).coerceAtLeast(0f)
+                        digitsPaint.color = glyphColor.toArgb()
+                        digitsPaint.textSize = size.minDimension * 0.40f
+                        val baseline = size.height / 2f - (digitsPaint.ascent() + digitsPaint.descent()) / 2f
+                        drawContext.canvas.nativeCanvas.drawText(
+                            "%d".format(leftSec.roundToInt()),
+                            size.width / 2f,
+                            baseline,
+                            digitsPaint,
                         )
                     } else if (stopping) {
                         // Запись уже остановлена, идёт распознавание: микрофон здесь сбивал бы
