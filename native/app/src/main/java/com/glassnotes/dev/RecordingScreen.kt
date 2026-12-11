@@ -849,7 +849,13 @@ fun RecordingScreen(
                         style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
                     )
 
-                    val glyphColor = Design.stopRed
+                    // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
+                    val glyphColor =
+                        if (Design.style == "material") {
+                            Design.m3()?.onErrorContainer ?: Design.stopRed
+                        } else {
+                            Design.stopRed
+                        }
                     if (recording) {
                         val side = 30.dp.toPx()
                         drawRoundRect(
@@ -912,8 +918,20 @@ fun RecordingScreen(
                         Modifier
                             .fillMaxSize()
                             .clip(CircleShape)
-                            .border(2.dp, Design.stopRed.copy(alpha = 0.4f), CircleShape)
-                            .background(Design.stopRed.copy(alpha = 0.15f))
+                            .then(
+                                if (Design.style == "material") {
+                                    Modifier
+                                } else {
+                                    Modifier.border(2.dp, Design.stopRed.copy(alpha = 0.4f), CircleShape)
+                                },
+                            )
+                            .background(
+                                if (Design.style == "material") {
+                                    Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
+                                } else {
+                                    Design.stopRed.copy(alpha = 0.15f)
+                                },
+                            )
                             .clickable {
                                 Haptics.tick(hapticView)
                                 if (recording) {

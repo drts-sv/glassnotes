@@ -304,10 +304,20 @@ fun SettingsScreen(
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()
                         .heightIn(max = 700.dp)
-                        .clip(RoundedCornerShape(40.dp))
-                        .background(Design.glassRgb.copy(alpha = 0.94f))
-                        .border(1.dp, Design.border, RoundedCornerShape(40.dp))
-                        .padding(start = 24.dp, end = 24.dp, top = 28.8.dp, bottom = 28.8.dp),
+                        .clip(RoundedCornerShape(if (Design.style == "material") 28.dp else 40.dp))
+                        .background(
+                            if (Design.style == "material") {
+                                Design.m3()?.surfaceContainerHigh ?: Design.glassRgb
+                            } else {
+                                Design.glassRgb.copy(alpha = 0.94f)
+                            },
+                        ).then(
+                            if (Design.style == "material") {
+                                Modifier
+                            } else {
+                                Modifier.border(1.dp, Design.border, RoundedCornerShape(40.dp))
+                            },
+                        ).padding(start = 24.dp, end = 24.dp, top = 28.8.dp, bottom = 28.8.dp),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
                 Row(
@@ -315,7 +325,12 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = "⚙️ Настройки", color = Design.textPrimary, fontSize = Design.textBodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (Design.style == "material") "Настройки" else "⚙️ Настройки",
+                        color = Design.textPrimary,
+                        fontSize = if (Design.style == "material") Design.textTitle else Design.textBodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Box(
                         modifier =
                             Modifier
@@ -959,16 +974,23 @@ fun SettingsScreen(
                     }
 
                     // ---------- ↺ Сброс ----------
+                    val m3reset = Design.style == "material"
                     Column {
                         GroupTitle("↺ Сброс")
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0x0DFF4646))
-                                    .border(1.dp, Color(0x33FF4646), RoundedCornerShape(14.dp))
-                                    .clickable {
+                                    .clip(RoundedCornerShape(if (m3reset) 16.dp else 14.dp))
+                                    .background(
+                                        if (m3reset) Design.m3()?.surfaceContainerHighest ?: Color(0x0DFF4646) else Color(0x0DFF4646),
+                                    ).then(
+                                        if (m3reset) {
+                                            Modifier
+                                        } else {
+                                            Modifier.border(1.dp, Color(0x33FF4646), RoundedCornerShape(14.dp))
+                                        },
+                                    ).clickable {
                                         Haptics.destructive(view)
                                         resetAll(store)
                                         AppSettings.applyAll(store)
@@ -1003,21 +1025,33 @@ fun SettingsScreen(
                     }
 
 
-                    // .apply-btn: 14 по вертикали, радиус 60, стекло.
+                    // .apply-btn: 14 по вертикали, радиус 60, стекло. M3 — заполненная кнопка pill.
+                    val m3apply = Design.style == "material"
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(60.dp))
-                                .background(Design.tint(0.06f))
-                                .border(1.dp, Design.border, RoundedCornerShape(60.dp))
-                                .clickable {
+                                .clip(if (m3apply) RoundedCornerShape(50) else RoundedCornerShape(60.dp))
+                                .background(
+                                    if (m3apply) Design.m3()?.primary ?: Design.btnFill(accent) else Design.tint(0.06f),
+                                ).then(
+                                    if (m3apply) {
+                                        Modifier
+                                    } else {
+                                        Modifier.border(1.dp, Design.border, RoundedCornerShape(60.dp))
+                                    },
+                                ).clickable {
                                     Haptics.confirm(view)
                                     onClose()
                                 }.padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = "✓ Применить", color = Design.textPrimary, fontSize = Design.textBodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "✓ Применить",
+                            color = if (m3apply) Design.m3()?.onPrimary ?: Design.btnText(accent) else Design.textPrimary,
+                            fontSize = Design.textBodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
 
                     Text(
@@ -1080,13 +1114,22 @@ private fun SettingsGroup(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
+    // M3: раздел — карточка 24 dp на surfaceContainer, без обводки. Стекло — 18 dp с рамкой.
+    val m3 = Design.style == "material"
+    // В Material эмодзи из заголовка убираем: в системных настройках Pixel их нет, а цветные
+    // глифы спорят с тональной поверхностью.
+    val shownTitle =
+        if (m3) title.replace(Regex("^[\\s\\p{So}\\uFE0F\\u200D]+"), "") else title
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Design.groupSurface)
-                .border(1.dp, Design.border, RoundedCornerShape(18.dp)),
+                .clip(RoundedCornerShape(if (m3) 24.dp else 18.dp))
+                .background(
+                    if (m3) Design.m3()?.surfaceContainer ?: Design.groupSurface else Design.groupSurface,
+                ).then(
+                    if (m3) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(18.dp)),
+                ),
     ) {
         Row(
             modifier =
@@ -1095,15 +1138,15 @@ private fun SettingsGroup(
                     .clickable {
                         Haptics.tick(view)
                         onToggle()
-                    }.padding(horizontal = 14.dp, vertical = 13.dp),
+                    }.padding(horizontal = if (m3) 18.dp else 14.dp, vertical = if (m3) 16.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = shownTitle,
                     color = Design.textPrimary,
-                    fontSize = Design.textBody,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = if (m3) Design.textBodyLarge else Design.textBody,
+                    fontWeight = if (m3) FontWeight.Medium else FontWeight.SemiBold,
                 )
                 if (value != null) {
                     Spacer(Modifier.height(2.dp))
@@ -1125,8 +1168,13 @@ private fun SettingsGroup(
         }
         if (open) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier =
+                    Modifier.fillMaxWidth().padding(
+                        start = if (m3) 12.dp else 14.dp,
+                        end = if (m3) 12.dp else 14.dp,
+                        bottom = if (m3) 12.dp else 14.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (m3) 8.dp else 10.dp),
             ) {
                 content()
             }
@@ -1146,18 +1194,21 @@ private fun SliderRow(
     onChange: (Float) -> Unit,
     onFinished: () -> Unit,
 ) {
+    val m3 = Design.style == "material"
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Design.tint(0.06f))
-                .border(1.dp, Design.border, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .background(
+                    if (m3) Design.m3()?.surfaceContainerHigh ?: Design.tint(0.06f) else Design.tint(0.06f),
+                ).then(
+                    if (m3) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(16.dp)),
+                ).padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(
             text = label,
-            color = Design.textPrimary.copy(alpha = 0.85f),
+            color = if (m3) Design.textPrimary else Design.textPrimary.copy(alpha = 0.85f),
             fontSize = Design.textSmall,
             fontWeight = FontWeight.Medium,
         )
@@ -1169,11 +1220,15 @@ private fun SliderRow(
                 valueRange = range,
                 steps = steps,
                 colors =
-                    SliderDefaults.colors(
-                        thumbColor = Design.controlTint,
-                        activeTrackColor = Design.controlTint,
-                        activeTickColor = Design.onControlTint,
-                    ),
+                    if (m3) {
+                        SliderDefaults.colors()
+                    } else {
+                        SliderDefaults.colors(
+                            thumbColor = Design.controlTint,
+                            activeTrackColor = Design.controlTint,
+                            activeTickColor = Design.onControlTint,
+                        )
+                    },
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -1194,20 +1249,23 @@ private fun ToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
+    val m3 = Design.style == "material"
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Design.tint(0.06f))
-                .border(1.dp, Design.border, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .background(
+                    if (m3) Design.m3()?.surfaceContainerHigh ?: Design.tint(0.06f) else Design.tint(0.06f),
+                ).then(
+                    if (m3) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(16.dp)),
+                ).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            color = Design.textPrimary.copy(alpha = 0.85f),
+            color = if (m3) Design.textPrimary else Design.textPrimary.copy(alpha = 0.85f),
             fontSize = Design.textSmall,
             modifier = Modifier.weight(1f).padding(end = 10.dp),
         )
@@ -1215,12 +1273,16 @@ private fun ToggleRow(
             checked = checked,
             onCheckedChange = onChange,
             colors =
-                SwitchDefaults.colors(
-                    checkedThumbColor = Design.onControlTint,
-                    checkedTrackColor = Design.controlTint,
-                    checkedBorderColor = Design.controlTint,
-                    checkedIconColor = Design.controlTint,
-                ),
+                if (m3) {
+                    SwitchDefaults.colors()
+                } else {
+                    SwitchDefaults.colors(
+                        checkedThumbColor = Design.onControlTint,
+                        checkedTrackColor = Design.controlTint,
+                        checkedBorderColor = Design.controlTint,
+                        checkedIconColor = Design.controlTint,
+                    )
+                },
         )
     }
 }
@@ -1234,16 +1296,30 @@ private fun GlyphTile(
     onClick: () -> Unit,
 ) {
     val view = LocalView.current
+    val m3 = Design.style == "material"
+    val scheme = Design.m3()
     Box(
         modifier =
             Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
-                .border(
-                    1.dp,
-                    if (active) Design.selectedBorder(accent) else Design.border,
-                    RoundedCornerShape(14.dp),
+                .clip(RoundedCornerShape(if (m3) 12.dp else 14.dp))
+                .background(
+                    when {
+                        m3 && active -> scheme?.secondaryContainer ?: Design.selectedFill(accent)
+                        m3 -> scheme?.surfaceContainerHighest ?: Design.surfaceSoft
+                        active -> Design.selectedFill(accent)
+                        else -> Design.surfaceSoft
+                    },
+                ).then(
+                    if (m3) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            1.dp,
+                            if (active) Design.selectedBorder(accent) else Design.border,
+                            RoundedCornerShape(14.dp),
+                        )
+                    },
                 ).clickable {
                     Haptics.tick(view)
                     onClick()
@@ -1252,7 +1328,13 @@ private fun GlyphTile(
     ) {
         Text(
             text = glyph,
-            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
+            color =
+                when {
+                    m3 && active -> scheme?.onSecondaryContainer ?: Design.selectedText(accent)
+                    m3 -> Design.textSecondary
+                    active -> Design.selectedText(accent)
+                    else -> Design.textSecondary.copy(alpha = 0.85f)
+                },
             fontSize = Design.textBodyLarge,
         )
     }
@@ -1268,24 +1350,44 @@ private fun Tile(
     onClick: () -> Unit,
 ) {
     val view = LocalView.current
+    val m3 = Design.style == "material"
+    val scheme = Design.m3()
     Box(
         modifier =
             modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
-                .border(
-                    1.dp,
-                    if (active) Design.selectedBorder(accent) else Design.border,
-                    RoundedCornerShape(16.dp),
+                .clip(RoundedCornerShape(if (m3) 20.dp else 16.dp))
+                .background(
+                    when {
+                        m3 && active -> scheme?.secondaryContainer ?: Design.selectedFill(accent)
+                        m3 -> scheme?.surfaceContainerHighest ?: Design.surfaceSoft
+                        active -> Design.selectedFill(accent)
+                        else -> Design.surfaceSoft
+                    },
+                ).then(
+                    if (m3) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            1.dp,
+                            if (active) Design.selectedBorder(accent) else Design.border,
+                            RoundedCornerShape(16.dp),
+                        )
+                    },
                 ).clickable {
                     Haptics.tick(view)
                     onClick()
-                }.padding(horizontal = 8.dp, vertical = 12.dp),
+                }.padding(horizontal = 8.dp, vertical = if (m3) 14.dp else 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.6f),
+            color =
+                when {
+                    m3 && active -> scheme?.onSecondaryContainer ?: Design.selectedText(accent)
+                    m3 -> Design.textSecondary
+                    active -> Design.selectedText(accent)
+                    else -> Design.textSecondary.copy(alpha = 0.6f)
+                },
             fontSize = Design.textSmall,
             textAlign = TextAlign.Center,
         )
@@ -1302,16 +1404,30 @@ private fun IconTile(
     onClick: () -> Unit,
 ) {
     val view = LocalView.current
+    val m3 = Design.style == "material"
+    val scheme = Design.m3()
     Box(
         modifier =
             Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (active) Design.selectedFill(accent) else Design.surfaceSoft)
-                .border(
-                    1.dp,
-                    if (active) Design.selectedBorder(accent) else Design.border,
-                    RoundedCornerShape(16.dp),
+                .clip(RoundedCornerShape(if (m3) 16.dp else 16.dp))
+                .background(
+                    when {
+                        m3 && active -> scheme?.secondaryContainer ?: Design.selectedFill(accent)
+                        m3 -> scheme?.surfaceContainerHighest ?: Design.surfaceSoft
+                        active -> Design.selectedFill(accent)
+                        else -> Design.surfaceSoft
+                    },
+                ).then(
+                    if (m3) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            1.dp,
+                            if (active) Design.selectedBorder(accent) else Design.border,
+                            RoundedCornerShape(16.dp),
+                        )
+                    },
                 ).clickable {
                     Haptics.tick(view)
                     onClick()
@@ -1320,7 +1436,13 @@ private fun IconTile(
     ) {
         Text(
             text = glyph,
-            color = if (active) Design.selectedText(accent) else Design.textSecondary.copy(alpha = 0.85f),
+            color =
+                when {
+                    m3 && active -> scheme?.onSecondaryContainer ?: Design.selectedText(accent)
+                    m3 -> Design.textSecondary
+                    active -> Design.selectedText(accent)
+                    else -> Design.textSecondary.copy(alpha = 0.85f)
+                },
             fontSize = Design.textTitle,
         )
     }
