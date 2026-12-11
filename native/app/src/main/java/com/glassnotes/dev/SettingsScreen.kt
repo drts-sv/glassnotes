@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -301,26 +303,39 @@ fun SettingsScreen(
         }
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                // Окно диалога не вычитает системные панели: лист сам решает, где начаться и кончиться.
+                decorFitsSystemWindows = false,
+            ),
+    ) {
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center,
+            contentAlignment = if (Design.style == "material") Alignment.TopCenter else Alignment.Center,
         ) {
             // Material: настройки на весь экран, как системные настройки Pixel. Стекло — карточка 420×700.
             val m3sheet = Design.style == "material"
             // Окно диалога по высоте wrap_content: fillMaxSize внутри получает бесконечность и список
             // вылезает за экран без прокрутки. Поэтому высоту задаём явно — по экрану.
             val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-            // Insets: полноэкранный лист не должен уезжать под статус-бар и панель навигации.
-            val m3sheetInsets = if (m3sheet) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            // Лист идёт от статус-бара до низа экрана: сверху — строка телефона, снизу — зазор,
+            // чтобы последняя строка («Сброс») не липла к краю и точно доскролливалась.
+            val statusBarDp =
+                with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+            val navBarDp =
+                with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
             Column(
                 modifier =
                     Modifier
                         .then(
                             if (m3sheet) {
-                                // Экран минус запас под статус-бар и панель навигации: окно диалога
-                                // центрируется, поэтому высокий лист обрезался бы сверху и снизу.
-                                Modifier.fillMaxWidth().height(screenH - 56.dp)
+                                // Окно диалога на весь экран (decorFitsSystemWindows=false): высота = экран,
+                                // а insets лист вычитает сам паддингами ниже.
+                                Modifier.fillMaxWidth().height(screenH)
                             } else {
                                 Modifier.padding(16.dp).widthIn(max = 420.dp).heightIn(max = 700.dp)
                             },
@@ -342,9 +357,10 @@ fun SettingsScreen(
                         ).padding(
                             start = if (m3sheet) 20.dp else 24.dp,
                             end = if (m3sheet) 20.dp else 24.dp,
-                            top = if (m3sheet) 16.dp else 28.8.dp,
-                            bottom = if (m3sheet) 16.dp else 28.8.dp,
-                        ).then(m3sheetInsets),
+                            // Верх — под строкой состояния телефона, низ — зазор под последнюю строку настроек.
+                            top = if (m3sheet) statusBarDp + 8.dp else 28.8.dp,
+                            bottom = if (m3sheet) navBarDp + 24.dp else 28.8.dp,
+                        ),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
                 Row(
