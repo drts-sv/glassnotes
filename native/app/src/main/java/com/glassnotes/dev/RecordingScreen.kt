@@ -240,7 +240,9 @@ fun RecordingScreen(
         }
         // #148: автоподстановка фамилии из телефонной книги — ASR слышит «шеденко»,
         // в книге «Шиденко». Правим текст ДО разбора даты и поиска контакта.
-        val fixed = Contacts.correct(context, text)
+        // Если работа с контактами выключена в настройках — книгу вообще не читаем.
+        val contactsOn = AppSettings.flag(store, AppSettings.CONTACTS, true)
+        val fixed = if (contactsOn) Contacts.correct(context, text) else Contacts.Correction(text, emptyList())
         if (fixed.fixes.isNotEmpty()) {
             Log.i(TAG, "автоподстановка фамилий: %s".format(fixed.fixes.joinToString(", ")))
             Ui.toast(context, "Исправлено: " + fixed.fixes.joinToString(", "))
@@ -257,7 +259,7 @@ fun RecordingScreen(
         // #84: ищем в тексте фамилию из телефонной книги. Одна фамилия — один контакт,
         // несколько тёзок — список на выбор (суженный по имени/отчеству). Слово «позвонить»
         // крепит контакт молча, но только когда он один: при тёзках надо спросить, кому звонить.
-        val found = Contacts.findMentions(context, parsed.text)
+        val found = if (contactsOn) Contacts.findMentions(context, parsed.text) else emptyList()
         val contacts = found.map { NoteContact(it.person.id, it.person.name, it.person.number) }
         // Если для этой фамилии уже выбирали человека — он идёт первым и при «позвонить»
         // крепится молча: второй раз одно и то же спрашивать незачем.

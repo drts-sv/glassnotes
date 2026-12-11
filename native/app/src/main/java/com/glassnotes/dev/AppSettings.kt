@@ -23,6 +23,9 @@ object AppSettings {
     const val ASK_CATEGORY = "askCategory"
     const val VOICE_CATEGORY = "voiceCategory"
     const val FILLER = "fillerCleanup"
+
+    /** Работа с телефонной книгой: подстановка фамилий и поиск контакта. По умолчанию включена. */
+    const val CONTACTS = "contactsEnabled"
     const val GLASS_ALPHA = "glassAlpha"
     const val APP_VEIL = "appVeil"
     const val BG_BLUR = "bgBlur"

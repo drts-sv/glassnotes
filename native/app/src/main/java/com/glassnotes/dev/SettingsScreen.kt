@@ -102,7 +102,8 @@ fun SettingsScreen(
     var dbWindow by remember { mutableFloatStateOf(store.getKv("dbWindow")?.toFloatOrNull() ?: 65f) }
     var noiseGate by remember { mutableFloatStateOf(store.getKv("noiseGate")?.toFloatOrNull() ?: 0.11f) }
     var curve by remember { mutableFloatStateOf(store.getKv("curve")?.toFloatOrNull() ?: 0.54f) }
-    var threads by remember { mutableFloatStateOf(store.getKv("threads")?.toFloatOrNull() ?: 1f) }
+    // 1.0.64: настройки потоков распознавания убраны — ONNX сам подбирает потоки.
+
     var silenceSec by remember { mutableFloatStateOf(store.getKv("silenceSec")?.toFloatOrNull() ?: 3f) }
 
     var catSheetSec by remember {
@@ -159,6 +160,8 @@ fun SettingsScreen(
     // не появится и фамилия из текста не подставится.
     var contactsOpen by remember { mutableStateOf(false) }
     var contactsGranted by remember { mutableStateOf(Contacts.hasAccess(context)) }
+    // Второй рубильник — поверх разрешения: можно оставить доступ, но не искать контакты в тексте.
+    var contactsOn by remember { mutableStateOf(AppSettings.flag(store, AppSettings.CONTACTS, true)) }
     val contactsLauncher =
         androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -200,6 +203,7 @@ fun SettingsScreen(
     var openTheme by remember { mutableStateOf(true) }
     var openWave by remember { mutableStateOf(false) }
     var openTimers by remember { mutableStateOf(false) }
+    var openSwipes by remember { mutableStateOf(false) }
     var openCats by remember { mutableStateOf(false) }
     var openTimes by remember { mutableStateOf(false) }
     var openReview by remember { mutableStateOf(false) }
@@ -207,6 +211,8 @@ fun SettingsScreen(
     var openData by remember { mutableStateOf(false) }
     var openAbout by remember { mutableStateOf(false) }
     var openLicenses by remember { mutableStateOf(false) }
+    // Сброс живёт фолдером внутри «О приложении»: случайно не нажмётся.
+    var resetOpen by remember { mutableStateOf(false) }
 
     var model by remember {
         mutableStateOf(
@@ -297,14 +303,20 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center,
         ) {
+            // Material: настройки на весь экран, как системные настройки Pixel. Стекло — карточка 420×700.
+            val m3sheet = Design.style == "material"
             Column(
                 modifier =
                     Modifier
-                        .padding(16.dp)
-                        .widthIn(max = 420.dp)
+                        .then(
+                            if (m3sheet) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier.padding(16.dp).widthIn(max = 420.dp).heightIn(max = 700.dp)
+                            },
+                        )
                         .fillMaxWidth()
-                        .heightIn(max = 700.dp)
-                        .clip(RoundedCornerShape(if (Design.style == "material") 28.dp else 40.dp))
+                        .clip(RoundedCornerShape(if (m3sheet) 0.dp else 40.dp))
                         .background(
                             if (Design.style == "material") {
                                 Design.m3()?.surfaceContainerHigh ?: Design.glassRgb
@@ -317,7 +329,12 @@ fun SettingsScreen(
                             } else {
                                 Modifier.border(1.dp, Design.border, RoundedCornerShape(40.dp))
                             },
-                        ).padding(start = 24.dp, end = 24.dp, top = 28.8.dp, bottom = 28.8.dp),
+                        ).padding(
+                            start = if (m3sheet) 20.dp else 24.dp,
+                            end = if (m3sheet) 20.dp else 24.dp,
+                            top = if (m3sheet) 36.dp else 28.8.dp,
+                            bottom = if (m3sheet) 36.dp else 28.8.dp,
+                        ),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
                 Row(
@@ -348,9 +365,111 @@ fun SettingsScreen(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
+                    // ---------- 🎨 Оформление ----------
+                    SettingsGroup(
+                        "🎨 Оформление",
+                        if (uiStyle == "material") "Material You" else "Стекло",
+                        openTheme,
+                        { openTheme = !openTheme },
+                    ) {
+                        // Вид и тема — иконками одного размера: пять квадратов 52 dp в одном ряду.
+                        // Подписи ушли в строку состояния под рядом, поэтому кнопки не растягиваются.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconTile("🎨", uiStyle == "material", accent) {
+                                uiStyle = "material"
+                                store.setKv(AppSettings.UI_STYLE, "material")
+                                Design.applyStyle("material")
+                            }
+                            IconTile("🪟", uiStyle == "glass", accent) {
+                                uiStyle = "glass"
+                                store.setKv(AppSettings.UI_STYLE, "glass")
+                                Design.applyStyle("glass")
+                            }
+                            Spacer(Modifier.size(10.dp))
+                            IconTile("🌙", themeMode == "dark", accent) {
+                                themeMode = "dark"
+                                store.setKv(AppSettings.THEME, "dark")
+                                Design.setTheme("dark", systemDark)
+                            }
+                            IconTile("☀️", themeMode == "light", accent) {
+                                themeMode = "light"
+                                store.setKv(AppSettings.THEME, "light")
+                                Design.setTheme("light", systemDark)
+                            }
+                            IconTile("⚙", themeMode == "auto", accent) {
+                                themeMode = "auto"
+                                store.setKv(AppSettings.THEME, "auto")
+                                Design.setTheme("auto", systemDark)
+                            }
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Text(
+                            text = "Вид: " +
+                                (if (uiStyle == "material") "Material You" else "стекло") +
+                                " · тема: " +
+                                when (themeMode) {
+                                    "dark" -> "тёмная"
+                                    "light" -> "светлая"
+                                    else -> "системная"
+                                },
+                            color = Design.labelSoft,
+                            fontSize = Design.textMicro,
+                        )
+                        // Плотность и размытие стекла в Material-виде ничего не меняют — не показываем.
+                        if (uiStyle != "material") {
+                        SliderRow("Плотность стекла", glass, 15f..95f, 15, "%d%%".format(glass.roundToInt()), accent, { glass = it }) {
+                            store.setKv(AppSettings.GLASS_ALPHA, glass.roundToInt().toString())
+                            Design.cardAlpha = glass / 100f
+                        }
+                        SliderRow("Затемнение фона", veil, 0f..90f, 17, "%d%%".format(veil.roundToInt()), accent, { veil = it }) {
+                            store.setKv(AppSettings.APP_VEIL, veil.roundToInt().toString())
+                            Design.veil = veil / 100f
+                        }
+                        SliderRow("Размытие фона (стекло)", blur, 0f..40f, 19, "%dpx".format(blur.roundToInt()), accent, { blur = it }) {
+                            store.setKv(AppSettings.BG_BLUR, blur.roundToInt().toString())
+                            Design.backdropBlur = blur.roundToInt().dp
+                        }
+                        }
+                    }
+
+                    // ---------- 🧩 Кнопка записи ----------
+                    Column {
+                        GroupTitle("🧩 Кнопка записи")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            Tile("⇤ Слева", fabPos == "left", accent, Modifier.weight(1f)) {
+                                fabPos = "left"
+                                store.setKv("fabPos", "left")
+                            }
+                            Tile("⇔ Центр", fabPos == "center", accent, Modifier.weight(1f)) {
+                                fabPos = "center"
+                                store.setKv("fabPos", "center")
+                            }
+                            Tile("Справа ⇥", fabPos == "right", accent, Modifier.weight(1f)) {
+                                fabPos = "right"
+                                store.setKv("fabPos", "right")
+                            }
+                        }
+                        Spacer(Modifier.size(8.dp))
+                        SliderRow(
+                            "Размер кнопки",
+                            fabSize,
+                            40f..130f,
+                            17,
+                            "%d dp".format(fabSize.roundToInt()),
+                            accent,
+                            { fabSize = it },
+                        ) {
+                            store.setKv("fabSize", fabSize.roundToInt().toString())
+                        }
+                    }
+
                     // ---------- 🎙 Звук и распознавание (звук записи и распознавание) ----------
                     SettingsGroup(
                         "🎙 Звук и распознавание",
@@ -378,9 +497,10 @@ fun SettingsScreen(
                         ) {
                             store.setKv("silenceSec", silenceSec.toString())
                         }
-                        SliderRow("Потоки распознавания", threads, 1f..7f, 5, "%d".format(threads.roundToInt()), accent, { threads = it }) {
-                            store.setKv("threads", threads.roundToInt().toString())
-                            GigaAmOnnxRecognizer.intraOpThreads = threads.roundToInt()
+                        ToggleRow("Чистить слова-паразиты", filler) {
+                            filler = it
+                            store.setKv(AppSettings.FILLER, if (it) "1" else "0")
+                            NluOptions.fillerCleanup = it
                         }
                     }
 
@@ -603,11 +723,6 @@ fun SettingsScreen(
                             NluOptions.voiceCategory = it
                             Log.i(TAG, "настройки: категория голосом %s".format(if (it) "вкл" else "выкл"))
                         }
-                        ToggleRow("Чистить слова-паразиты", filler) {
-                            filler = it
-                            AppSettings.setFlag(store, AppSettings.FILLER, it)
-                            NluOptions.fillerCleanup = it
-                        }
                     }
 
                     // ---------- ⏰ Время по умолчанию ----------
@@ -678,16 +793,16 @@ fun SettingsScreen(
                         )
                     }
 
-                    // ---------- ⏱ Таймеры ----------
+                    // ---------- 👉 Свайпы по заметке ----------
                     SettingsGroup(
-                        "⏱ Таймеры",
+                        "👉 Свайпы по заметке",
                         "держ. %.1f с вправо · %.1f с влево · край %d%%".format(
                             holdDoneSec,
                             holdDeleteSec,
                             swipeEdgePct.roundToInt(),
                         ),
-                        openTimers,
-                        { openTimers = !openTimers },
+                        openSwipes,
+                        { openSwipes = !openSwipes },
                     ) {
                         // Удержание свайпа: вправо — «выполнено», влево — «удалить». Удаление дольше,
                         // чтобы не снести заметку случайным движением.
@@ -712,6 +827,18 @@ fun SettingsScreen(
                             store.setKv(AppSettings.SWIPE_EDGE_PCT, swipeEdgePct.roundToInt().toString())
                             Log.i(TAG, "настройки: зона свайпа %d%%".format(swipeEdgePct.roundToInt()))
                         }
+                    }
+
+                    // ---------- ⏱ Таймеры ----------
+                    SettingsGroup(
+                        "⏱ Таймеры",
+                        "сплэш %.1f с · выполн. %s".format(
+                            catSheetSec,
+                            if (doneRetention < 1f) "всегда" else "%d дн".format(doneRetention.roundToInt()),
+                        ),
+                        openTimers,
+                        { openTimers = !openTimers },
+                    ) {
                         SliderRow("Таймер сплэша категорий", catSheetSec, 0f..15f, 29, "%.1f с".format(catSheetSec), accent, { catSheetSec = it }) {
                             store.setKv(AppSettings.CAT_SHEET_SEC, "%.1f".format(java.util.Locale.US, catSheetSec))
                         }
@@ -734,7 +861,7 @@ fun SettingsScreen(
                     // ---------- 👤 Контакты (#84) ----------
                     SettingsGroup(
                         "👤 Контакты",
-                        if (contactsGranted) "доступ есть" else "доступа нет",
+                        if (contactsOn) if (contactsGranted) "включены" else "нет доступа" else "выключены",
                         contactsOpen,
                         { contactsOpen = !contactsOpen },
                     ) {
@@ -752,107 +879,10 @@ fun SettingsScreen(
                                 contactsLauncher.launch(android.Manifest.permission.READ_CONTACTS)
                             }
                         }
-                    }
-
-                    // ---------- 🎨 Оформление ----------
-                    SettingsGroup(
-                        "🎨 Оформление",
-                        if (uiStyle == "material") "Material You" else "Стекло",
-                        openTheme,
-                        { openTheme = !openTheme },
-                    ) {
-                        // Вид и тема — иконками одного размера: пять квадратов 52 dp в одном ряду.
-                        // Подписи ушли в строку состояния под рядом, поэтому кнопки не растягиваются.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconTile("🎨", uiStyle == "material", accent) {
-                                uiStyle = "material"
-                                store.setKv(AppSettings.UI_STYLE, "material")
-                                Design.applyStyle("material")
-                            }
-                            IconTile("🪟", uiStyle == "glass", accent) {
-                                uiStyle = "glass"
-                                store.setKv(AppSettings.UI_STYLE, "glass")
-                                Design.applyStyle("glass")
-                            }
-                            Spacer(Modifier.size(10.dp))
-                            IconTile("🌙", themeMode == "dark", accent) {
-                                themeMode = "dark"
-                                store.setKv(AppSettings.THEME, "dark")
-                                Design.setTheme("dark", systemDark)
-                            }
-                            IconTile("☀️", themeMode == "light", accent) {
-                                themeMode = "light"
-                                store.setKv(AppSettings.THEME, "light")
-                                Design.setTheme("light", systemDark)
-                            }
-                            IconTile("⚙", themeMode == "auto", accent) {
-                                themeMode = "auto"
-                                store.setKv(AppSettings.THEME, "auto")
-                                Design.setTheme("auto", systemDark)
-                            }
-                            Spacer(Modifier.weight(1f))
-                        }
-                        Text(
-                            text = "Вид: " +
-                                (if (uiStyle == "material") "Material You" else "стекло") +
-                                " · тема: " +
-                                when (themeMode) {
-                                    "dark" -> "тёмная"
-                                    "light" -> "светлая"
-                                    else -> "системная"
-                                },
-                            color = Design.labelSoft,
-                            fontSize = Design.textMicro,
-                        )
-                        // Плотность и размытие стекла в Material-виде ничего не меняют — не показываем.
-                        if (uiStyle != "material") {
-                        SliderRow("Плотность стекла", glass, 15f..95f, 15, "%d%%".format(glass.roundToInt()), accent, { glass = it }) {
-                            store.setKv(AppSettings.GLASS_ALPHA, glass.roundToInt().toString())
-                            Design.cardAlpha = glass / 100f
-                        }
-                        SliderRow("Затемнение фона", veil, 0f..90f, 17, "%d%%".format(veil.roundToInt()), accent, { veil = it }) {
-                            store.setKv(AppSettings.APP_VEIL, veil.roundToInt().toString())
-                            Design.veil = veil / 100f
-                        }
-                        SliderRow("Размытие фона (стекло)", blur, 0f..40f, 19, "%dpx".format(blur.roundToInt()), accent, { blur = it }) {
-                            store.setKv(AppSettings.BG_BLUR, blur.roundToInt().toString())
-                            Design.backdropBlur = blur.roundToInt().dp
-                        }
-                        }
-                    }
-
-                    // ---------- 🧩 Кнопка записи ----------
-                    Column {
-                        GroupTitle("🧩 Кнопка записи")
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            Tile("⇤ Слева", fabPos == "left", accent, Modifier.weight(1f)) {
-                                fabPos = "left"
-                                store.setKv("fabPos", "left")
-                            }
-                            Tile("⇔ Центр", fabPos == "center", accent, Modifier.weight(1f)) {
-                                fabPos = "center"
-                                store.setKv("fabPos", "center")
-                            }
-                            Tile("Справа ⇥", fabPos == "right", accent, Modifier.weight(1f)) {
-                                fabPos = "right"
-                                store.setKv("fabPos", "right")
-                            }
-                        }
-                        Spacer(Modifier.size(8.dp))
-                        SliderRow(
-                            "Размер кнопки",
-                            fabSize,
-                            40f..130f,
-                            17,
-                            "%d dp".format(fabSize.roundToInt()),
-                            accent,
-                            { fabSize = it },
-                        ) {
-                            store.setKv("fabSize", fabSize.roundToInt().toString())
+                        ToggleRow("Искать контакты в тексте", contactsOn) {
+                            contactsOn = it
+                            AppSettings.setFlag(store, AppSettings.CONTACTS, it)
+                            Log.i(TAG, "настройки: контакты в тексте %s".format(if (it) "вкл" else "выкл"))
                         }
                     }
 
@@ -904,7 +934,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    // ---------- ℹ️ О приложении ----------
+                    // ---------- ℹ️ О приложении: версия, обновление, лицензии, сброс ----------
                     SettingsGroup(
                         "ℹ️ О приложении",
                         "GlasNote %s".format(BuildConfig.VERSION_NAME),
@@ -935,130 +965,119 @@ fun SettingsScreen(
                         LinkRow("Проект на GitHub", "https://github.com/drts-sv/glassnotes")
                         LinkRow("Релизы и APK", "https://github.com/drts-sv/glassnotes/releases")
                         LinkRow("Модель распознавания", "https://github.com/drts-sv/GigaAM/releases/tag/model-v4")
-                    }
-
-                    // ---------- 🔄 Обновление ----------
-                    UpdateGroup(accent = accent)
-
-                    // ---------- 📄 Лицензии ----------
-                    SettingsGroup(
-                        "📄 Лицензии",
-                        "открытый код",
-                        openLicenses,
-                        { openLicenses = !openLicenses },
-                    ) {
-                        Text(
-                            text = "Приложение открытое, внутри — чужие библиотеки и модель. " +
-                                "Всё под свободными лицензиями:",
-                            color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = Design.textCaption,
-                            lineHeight = 16.sp,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        LicenseRow("GlasNote — приложение и движок", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
-                        LicenseRow("GigaAM v4 — модель и словарь", "MIT · © GigaChat Team (SaluteDevices)", "https://github.com/salute-developers/GigaAM")
-                        LicenseRow("Веса v4 ctc-e2e int8", "MIT · ai-babai", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
-                        LicenseRow("Silero VAD", "MIT · © Silero Team", "https://github.com/snakers4/silero-vad")
-                        LicenseRow("ONNX Runtime 1.22.0", "MIT · © Microsoft", "https://github.com/microsoft/onnxruntime")
-                        LicenseRow("Jetpack Compose, AndroidX", "Apache 2.0 · © Google", "https://developer.android.com/jetpack/androidx")
-                        LicenseRow("Kotlin, kotlinx.coroutines", "Apache 2.0 · © JetBrains", "https://kotlinlang.org")
-                        LicenseRow("DeepSeek API — по желанию", "сервис, условия DeepSeek", "https://platform.deepseek.com")
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Текст лицензий MIT и Apache 2.0 — по ссылкам выше. " +
-                                "Сторонние товарные знаки принадлежат их владельцам.",
-                            color = Design.textSecondary.copy(alpha = 0.5f),
-                            fontSize = Design.textMicro,
-                            lineHeight = 15.sp,
-                        )
-                    }
-
-                    // ---------- ↺ Сброс ----------
-                    val m3reset = Design.style == "material"
-                    Column {
-                        GroupTitle("↺ Сброс")
+                        Spacer(Modifier.height(10.dp))
+                        // Проверка обновлений — часть «О приложении», отдельной секции в конце нет.
+                        UpdateGroup(accent = accent)
+                        Spacer(Modifier.height(6.dp))
+                        // Лицензии — свёрнутый фолдер: раскрывается одним тапом, не занимает экран.
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(if (m3reset) 16.dp else 14.dp))
-                                    .background(
-                                        if (m3reset) Design.m3()?.surfaceContainerHighest ?: Color(0x0DFF4646) else Color(0x0DFF4646),
-                                    ).then(
-                                        if (m3reset) {
-                                            Modifier
-                                        } else {
-                                            Modifier.border(1.dp, Color(0x33FF4646), RoundedCornerShape(14.dp))
-                                        },
-                                    ).clickable {
-                                        Haptics.destructive(view)
-                                        resetAll(store)
-                                        AppSettings.applyAll(store)
-                                        glass = (Design.cardAlpha * 100).roundToInt().toFloat()
-                                        veil = (Design.veil * 100).roundToInt().toFloat()
-                                        blur = Design.backdropBlur.value
-                                        holdDoneSec = AppSettings.DEFAULT_HOLD_DONE_SEC.toFloat()
-                                        holdDeleteSec = AppSettings.DEFAULT_HOLD_DELETE_SEC.toFloat()
-                                        catSheetSec = AppSettings.DEFAULT_CAT_SHEET_SEC.toFloat()
-                                        dbWindow = 65f
-                                        noiseGate = 0.11f
-                                        curve = 0.54f
-                                        threads = 1f
-                                        silenceSec = 3f
-                                        askCategory = true
-                                        voiceCategory = true
-                                        filler = true
-                                        fabPos = "right"
-                                        fabSize = 83f
-                                        reviewOn = true
-                                        reviewTime = Reminders.DEFAULT_REVIEW_TIME
-                                        NluOptions.voiceCategory = true
-                                        NluOptions.fillerCleanup = true
-                                        for (row in AppSettings.timeRows) times[row.second] = row.third
-                                        Reminders.scheduleReview(context)
-                                        Log.i(TAG, "настройки сброшены на значения по умолчанию")
-                                    }.padding(horizontal = 14.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
+                                    .clip(RoundedCornerShape(if (Design.style == "material") 16.dp else 12.dp))
+                                    .clickable { openLicenses = !openLicenses }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
                         ) {
-                            Text(text = "Сбросить все настройки", color = Color(0xFFFF6B6B), fontSize = Design.textBody)
+                            Text(
+                                text = if (openLicenses) "📄 Лицензии ▾" else "📄 Лицензии ▸",
+                                color = Design.textPrimary,
+                                fontSize = Design.textBody,
+                            )
+                        }
+                        if (openLicenses) {
+                            Text(
+                                text = "Приложение открытое, внутри — чужие библиотеки и модель. " +
+                                    "Всё под свободными лицензиями:",
+                                color = Design.textSecondary.copy(alpha = 0.75f),
+                                fontSize = Design.textCaption,
+                                lineHeight = 16.sp,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LicenseRow("GlasNote — приложение и движок", "MIT", "https://github.com/drts-sv/glassnotes/blob/main/LICENSE")
+                            LicenseRow("GigaAM v4 — модель и словарь", "MIT · © GigaChat Team (SaluteDevices)", "https://github.com/salute-developers/GigaAM")
+                            LicenseRow("Веса v4 ctc-e2e int8", "MIT · ai-babai", "https://huggingface.co/ai-babai/gigaam-v4-onnx")
+                            LicenseRow("Silero VAD", "MIT · © Silero Team", "https://github.com/snakers4/silero-vad")
+                            LicenseRow("ONNX Runtime 1.22.0", "MIT · © Microsoft", "https://github.com/microsoft/onnxruntime")
+                            LicenseRow("Jetpack Compose, AndroidX", "Apache 2.0 · © Google", "https://developer.android.com/jetpack/androidx")
+                            LicenseRow("Kotlin, kotlinx.coroutines", "Apache 2.0 · © JetBrains", "https://kotlinlang.org")
+                            LicenseRow("DeepSeek API — по желанию", "сервис, условия DeepSeek", "https://platform.deepseek.com")
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Текст лицензий MIT и Apache 2.0 — по ссылкам выше. " +
+                                    "Сторонние товарные знаки принадлежат их владельцам.",
+                                color = Design.textSecondary.copy(alpha = 0.5f),
+                                fontSize = Design.textMicro,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        // Сброс — тоже фолдер: строка, а под ней кнопка. Случайно не нажмётся.
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(if (Design.style == "material") 16.dp else 12.dp))
+                                    .clickable { resetOpen = !resetOpen }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = if (resetOpen) "↺ Сброс ▾" else "↺ Сброс ▸",
+                                color = Color(0xFFFF6B6B).copy(alpha = 0.9f),
+                                fontSize = Design.textBody,
+                            )
+                        }
+                        if (resetOpen) {
+                            Text(
+                                text = "Вернутся заводские значения таймеров, звука, вида и категорий. " +
+                                    "Заметки, покупки и ключ DeepSeek останутся.",
+                                color = Design.textSecondary.copy(alpha = 0.7f),
+                                fontSize = Design.textCaption,
+                                lineHeight = 16.sp,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(if (Design.style == "material") 16.dp else 14.dp))
+                                        .background(
+                                            if (Design.style == "material") Design.m3()?.surfaceContainerHighest ?: Color(0x0DFF4646) else Color(0x0DFF4646),
+                                        ).clickable {
+                                            Haptics.destructive(view)
+                                            resetAll(store)
+                                            AppSettings.applyAll(store)
+                                            glass = (Design.cardAlpha * 100).roundToInt().toFloat()
+                                            veil = (Design.veil * 100).roundToInt().toFloat()
+                                            blur = Design.backdropBlur.value
+                                            holdDoneSec = AppSettings.DEFAULT_HOLD_DONE_SEC.toFloat()
+                                            holdDeleteSec = AppSettings.DEFAULT_HOLD_DELETE_SEC.toFloat()
+                                            catSheetSec = AppSettings.DEFAULT_CAT_SHEET_SEC.toFloat()
+                                            dbWindow = 65f
+                                            noiseGate = 0.11f
+                                            curve = 0.54f
+                                            silenceSec = 3f
+                                            askCategory = true
+                                            voiceCategory = true
+                                            filler = true
+                                            contactsOn = true
+                                            fabPos = "right"
+                                            fabSize = 83f
+                                            reviewOn = true
+                                            reviewTime = Reminders.DEFAULT_REVIEW_TIME
+                                            NluOptions.voiceCategory = true
+                                            NluOptions.fillerCleanup = true
+                                            for (row in AppSettings.timeRows) times[row.second] = row.third
+                                            Reminders.scheduleReview(context)
+                                            resetOpen = false
+                                            Log.i(TAG, "настройки сброшены на значения по умолчанию")
+                                        }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(text = "Сбросить все настройки", color = Color(0xFFFF6B6B), fontSize = Design.textBody)
+                            }
                         }
                     }
 
-
-                    // .apply-btn: 14 по вертикали, радиус 60, стекло. M3 — заполненная кнопка pill.
-                    val m3apply = Design.style == "material"
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(if (m3apply) RoundedCornerShape(50) else RoundedCornerShape(60.dp))
-                                .background(
-                                    if (m3apply) Design.m3()?.primary ?: Design.btnFill(accent) else Design.tint(0.06f),
-                                ).then(
-                                    if (m3apply) {
-                                        Modifier
-                                    } else {
-                                        Modifier.border(1.dp, Design.border, RoundedCornerShape(60.dp))
-                                    },
-                                ).clickable {
-                                    Haptics.confirm(view)
-                                    onClose()
-                                }.padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "✓ Применить",
-                            color = if (m3apply) Design.m3()?.onPrimary ?: Design.btnText(accent) else Design.textPrimary,
-                            fontSize = Design.textBodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-
-                    Text(
-                        text = "Сборка %s".format(BuildConfig.VERSION_NAME),
-                        color = Design.textSecondary.copy(alpha = 0.45f),
-                        fontSize = Design.textMicro,
-                    )
                 }
             }
         }
@@ -1073,7 +1092,7 @@ private fun resetAll(store: NotesStore) {
             AppSettings.GLASS_ALPHA, AppSettings.APP_VEIL, AppSettings.BG_BLUR,
             AppSettings.HOLD_DONE_SEC, AppSettings.HOLD_DELETE_SEC, AppSettings.CAT_SHEET_SEC,
             AppSettings.SWIPE_EDGE_PCT,
-            AppSettings.ASK_CATEGORY, AppSettings.VOICE_CATEGORY, AppSettings.FILLER,
+            AppSettings.ASK_CATEGORY, AppSettings.VOICE_CATEGORY, AppSettings.FILLER, AppSettings.CONTACTS,
             AppSettings.REVIEW_ENABLED, Reminders.REVIEW_TIME_KEY,
             "dbWindow", "noiseGate", "curve", "threads", "silenceSec", "fabPos",
         )

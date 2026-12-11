@@ -1507,6 +1507,8 @@ private fun HeaderCard(
 ) {
     val active = notes.count { !it.done }
     val done = notes.count { it.done }
+    // Material: отбор живёт внутри поиска, «Выполнено» — иконка в ряду кнопок.
+    val m3head = Design.style == "material"
     // Надпись применённого отбора: бейджем в строке заголовка, ✕ сбрасывает.
     val filterLabel: String? =
         when {
@@ -1592,15 +1594,21 @@ private fun HeaderCard(
                     }
                 }
             }
-            // Порядок кнопок боевого: фильтр → поиск → настройки.
-            HeaderButton(R.drawable.ic_filter, filtersOpen || filterLabel != null, onToggleFilters)
+            // Порядок кнопок боевого: фильтр → поиск → настройки. В Material отбор живёт внутри
+            // поиска (одна лупа вместо двух кнопок), а «Выполнено» — иконка в этом же ряду.
+            val m3head = Design.style == "material"
+            if (!m3head) HeaderButton(R.drawable.ic_filter, filtersOpen || filterLabel != null, onToggleFilters)
+            if (m3head) {
+                HeaderButton(R.drawable.ic_check, tab == "done") { onTab(if (tab == "done") "active" else "done") }
+            }
             HeaderButton(R.drawable.ic_search, searchOpen, onToggleSearch)
             HeaderButton(R.drawable.ic_basket, false, onOpenShopping)
             HeaderButton(R.drawable.ic_settings, false, onOpenSettings)
         }
 
         // Чипы отбора появляются только при открытом отборе — как вторая строка шапки.
-        if (filtersOpen) {
+        // В Material они раскрываются вместе с поиском: «искать» и «отобрать» — одна панель.
+        if (filtersOpen || (m3head && searchOpen)) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(start = 9.6.dp, end = 9.6.dp, top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1621,7 +1629,8 @@ private fun HeaderCard(
         // M3: сегментированная кнопка в капсуле — контейнер surfaceContainer, выбранный сегмент
         // secondaryContainer. Стеклянный вид оставлен как был.
         val m3tabs = Design.style == "material"
-        Row(
+        if (!m3tabs) {
+            Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -1642,6 +1651,7 @@ private fun HeaderCard(
             TabButton("Активные", active, tab == "active", accent, Modifier.weight(1f)) { onTab("active") }
             TabButton("Выполнено", done, tab == "done", accent, Modifier.weight(1f), doneTab = true) {
                 onTab("done")
+            }
             }
         }
     }
