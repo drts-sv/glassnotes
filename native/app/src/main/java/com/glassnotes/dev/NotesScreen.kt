@@ -1600,7 +1600,8 @@ private fun HeaderCard(
             val m3head = Design.style == "material"
             if (!m3head) HeaderButton(R.drawable.ic_filter, filtersOpen || filterLabel != null, onToggleFilters)
             if (m3head) {
-                DoneToggle(done = done, selected = tab == "done") {
+                // Галочка — как просил владелец: та же иконка-действие, без счётчика.
+                HeaderButton(R.drawable.ic_check, tab == "done") {
                     val next = if (tab == "done") "active" else "done"
                     onTab(next)
                     Ui.toast(
@@ -1746,66 +1747,6 @@ private fun HeaderButton(
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Design.textPrimary.copy(alpha = 0.9f)),
             modifier = Modifier.size(if (material) 20.dp else 16.dp),
         )
-    }
-}
-
-/** Переключатель «выполненные» в ряду иконок: галочка + счётчик, чтобы смысл был понятен без подписи. */
-@Composable
-private fun DoneToggle(
-    done: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val view = LocalView.current
-    val material = Design.style == "material"
-    val m3 = Design.m3()
-    Box(
-        modifier =
-            Modifier
-                .size(if (material) 44.dp else 28.dp)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (material) {
-                        if (selected) m3?.secondaryContainer ?: Design.selectedFill(Design.accentDefault) else Color.Transparent
-                    } else {
-                        Design.tint(if (selected) 0.16f else 0.06f)
-                    },
-                ).then(
-                    if (material) Modifier else Modifier.border(1.dp, Design.border, RoundedCornerShape(50)),
-                ).clickable {
-                    Haptics.tick(view)
-                    onClick()
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_check),
-            contentDescription = "Выполненные",
-            colorFilter =
-                androidx.compose.ui.graphics.ColorFilter.tint(
-                    if (selected) m3?.onSecondaryContainer ?: Design.textPrimary else Design.textPrimary.copy(alpha = 0.9f),
-                ),
-            modifier = Modifier.size(if (material) 20.dp else 16.dp),
-        )
-        if (done > 0) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-2).dp, y = 2.dp)
-                        .size(16.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(m3?.primary ?: Design.accentDefault),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (done > 99) "99" else done.toString(),
-                    color = m3?.onPrimary ?: Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
     }
 }
 
