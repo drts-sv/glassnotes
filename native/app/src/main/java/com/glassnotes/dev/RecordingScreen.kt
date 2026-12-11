@@ -854,6 +854,19 @@ fun RecordingScreen(
                     // Кольца-таймера больше нет: остаток показывают цифры в центре кнопки.
                     // В стеклянном виде кольцо остаётся — там оно часть оформления.
 
+                    // Фон круга рисуется ЗДЕСЬ, до глифа. Раньше он был .background() на
+                    // кликабельном Box и лежал поверх этого Canvas: в M3 непрозрачный
+                    // errorContainer полностью скрывал и квадратик, и цифры.
+                    drawCircle(
+                        color =
+                            if (Design.style == "material") {
+                                Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
+                            } else {
+                                Design.stopRed.copy(alpha = 0.15f)
+                            },
+                        radius = size.minDimension / 2f,
+                    )
+
                     // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
                     val glyphColor =
                         if (Design.style == "material") {
@@ -934,13 +947,7 @@ fun RecordingScreen(
                                     Modifier.border(2.dp, Design.stopRed.copy(alpha = 0.4f), CircleShape)
                                 },
                             )
-                            .background(
-                                if (Design.style == "material") {
-                                    Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
-                                } else {
-                                    Design.stopRed.copy(alpha = 0.15f)
-                                },
-                            )
+                            // Фон круга рисует Canvas ниже глифа — см. комментарий там.
                             .clickable {
                                 Haptics.tick(hapticView)
                                 if (recording) {

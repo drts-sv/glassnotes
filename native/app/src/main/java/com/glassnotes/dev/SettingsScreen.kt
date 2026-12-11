@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -392,17 +391,12 @@ fun SettingsScreen(
                 }
 
                 val sc = rememberScrollState()
-                LaunchedEffect(sc.value, sc.maxValue) {
-                    android.util.Log.d("GlasNotesDev", "set scroll ${sc.value}/${sc.maxValue}")
-                }
                 Column(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .onSizeChanged {
-                                android.util.Log.d("GlasNotesDev", "set viewport ${it.height}")
-                            }.verticalScroll(sc),
+                            .verticalScroll(sc),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     // ---------- 🎨 Оформление ----------
@@ -1115,6 +1109,8 @@ fun SettingsScreen(
                         }
                     }
 
+                    // Разделитель в конце списка: последняя карточка отделена от края листа.
+                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
