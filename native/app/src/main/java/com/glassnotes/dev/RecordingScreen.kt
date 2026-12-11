@@ -851,10 +851,10 @@ fun RecordingScreen(
                         style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
                     )
 
-                    // M3: глиф кнопки лежит на error — значит onError.
+                    // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
                     val glyphColor =
                         if (Design.style == "material") {
-                            Design.m3()?.onError ?: Color.White
+                            Design.m3()?.onErrorContainer ?: Design.stopRed
                         } else {
                             Design.stopRed
                         }
@@ -929,9 +929,7 @@ fun RecordingScreen(
                             )
                             .background(
                                 if (Design.style == "material") {
-                                    // error (а не errorContainer): на тёмном фоне контейнер почти чёрный
-                                    // и красный круг терялся. error — насыщенный, onError — читаемый глиф.
-                                    Design.m3()?.error ?: Design.stopRed
+                                    Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
                                 } else {
                                     Design.stopRed.copy(alpha = 0.15f)
                                 },
