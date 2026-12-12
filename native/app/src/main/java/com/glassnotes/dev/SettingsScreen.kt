@@ -151,6 +151,10 @@ fun SettingsScreen(
     var fabPos by remember { mutableStateOf(store.getKv("fabPos") ?: "right") }
     // Размер кнопки записи: 40…130 dp, по умолчанию 83 (было 46, просили крупнее).
     var fabSize by remember { mutableStateOf(store.getKv("fabSize")?.toFloatOrNull() ?: 83f) }
+    // Предел одной заметки: 10…120 с (было 3…60, просили минимум 10).
+    var recordMaxSec by remember {
+        mutableStateOf((store.getKv("recordMaxSec")?.toFloatOrNull() ?: 30f).coerceIn(10f, 120f))
+    }
 
     // Ключ DeepSeek живёт в Android Keystore (ApiKeyStore), в базе и в APK его нет.
     // Открытая копия из старых версий переносится и стирается при первом открытии настроек.
@@ -498,6 +502,18 @@ fun SettingsScreen(
                             { fabSize = it },
                         ) {
                             store.setKv("fabSize", fabSize.roundToInt().toString())
+                        }
+                        Spacer(Modifier.size(8.dp))
+                        SliderRow(
+                            "Время заметки",
+                            recordMaxSec,
+                            10f..120f,
+                            21,
+                            "%d с".format(recordMaxSec.roundToInt()),
+                            accent,
+                            { recordMaxSec = it },
+                        ) {
+                            store.setKv("recordMaxSec", recordMaxSec.roundToInt().toString())
                         }
                     }
 
@@ -1093,6 +1109,7 @@ fun SettingsScreen(
                                             contactsOn = true
                                             fabPos = "right"
                                             fabSize = 83f
+                                            recordMaxSec = 30f
                                             reviewOn = true
                                             reviewTime = Reminders.DEFAULT_REVIEW_TIME
                                             NluOptions.voiceCategory = true

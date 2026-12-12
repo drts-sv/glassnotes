@@ -581,7 +581,7 @@ fun RecordingScreen(
     // #102/#140: сегмент записи — 30 с (было 10), и он продлевается, пока человек говорит.
     // Владелец: «десяти секунд типовой заметке не хватает — давай хотя бы 30 и автопродление».
     val baseMaxSec = remember {
-        (store.getKv("recordMaxSec")?.toFloatOrNull() ?: 30f).coerceIn(3f, 60f)
+        (store.getKv("recordMaxSec")?.toFloatOrNull() ?: 30f).coerceIn(10f, 120f)
     }
     var recordMaxSec by remember { mutableFloatStateOf(baseMaxSec) }
     var extensions by remember { mutableIntStateOf(0) }
