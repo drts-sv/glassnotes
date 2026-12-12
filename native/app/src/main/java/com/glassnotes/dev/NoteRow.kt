@@ -8,11 +8,16 @@ data class NoteContact(
     val id: Long,
     val name: String,
     val number: String,
+    /** ФИО из книги («Фамилия Имя Отчество»); пусто в старых заметках. */
+    val fio: String = "",
 ) {
-    /** «Иван Иванов» → «ИИ» — для кружка, если нет фото. */
+    /** Что показывать человеку: ФИО, а если его нет — имя из книги. */
+    val display: String get() = fio.ifEmpty { name }
+
+    /** «Иванова Татьяна» → «ИТ» — для кружка, если нет фото. Фамилия всегда первая. */
     val initials: String
         get() =
-            name.split(' ')
+            display.split(' ')
                 .filter { it.isNotBlank() }
                 .take(2)
                 .map { it.first().uppercaseChar() }
@@ -108,5 +113,5 @@ fun parseContact(o: JSONObject): NoteContact? {
     val name = raw.optString("name").trim()
     val number = raw.optString("number").trim()
     if (name.isEmpty() || number.isEmpty()) return null
-    return NoteContact(id = raw.optLong("id"), name = name, number = number)
+    return NoteContact(id = raw.optLong("id"), name = name, number = number, fio = raw.optString("fio"))
 }

@@ -58,7 +58,7 @@ fun ContactAvatar(
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
-            contentDescription = contact.name,
+            contentDescription = contact.display,
             modifier = shapeModifier.border(1.dp, Design.border, CircleShape),
         )
     } else {

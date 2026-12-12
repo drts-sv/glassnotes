@@ -170,6 +170,7 @@ class NotesStore(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, nu
             put("id", contact.id)
             put("name", contact.name)
             put("number", contact.number)
+            if (contact.fio.isNotEmpty()) put("fio", contact.fio)
         }
 
     /** Сменить дату и время заметки (null — «без даты»). */

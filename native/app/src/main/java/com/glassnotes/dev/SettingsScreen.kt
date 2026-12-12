@@ -363,7 +363,7 @@ fun SettingsScreen(
                             end = if (m3sheet) 20.dp else 24.dp,
                             // Верх — под строкой состояния телефона, низ — зазор под последнюю строку настроек.
                             top = if (m3sheet) statusBarDp + 8.dp else 28.8.dp,
-                            bottom = if (m3sheet) navBarDp + 24.dp else 28.8.dp,
+                            bottom = if (m3sheet) navBarDp + 56.dp else 28.8.dp,
                         ),
             ) {
                 // .modal-header: заголовок слева, крестик 36 справа.
@@ -403,9 +403,9 @@ fun SettingsScreen(
                             .verticalScroll(sc),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    // ---------- 🎨 Оформление ----------
+                    // ---------- 🎨 Темы и оформление ----------
                     SettingsGroup(
-                        "🎨 Оформление",
+                        "🎨 Темы и оформление",
                         if (uiStyle == "material") "Material You" else "Стекло",
                         openTheme,
                         { openTheme = !openTheme },
@@ -503,23 +503,47 @@ fun SettingsScreen(
                         ) {
                             store.setKv("fabSize", fabSize.roundToInt().toString())
                         }
-                        Spacer(Modifier.size(8.dp))
+                    }
+
+                    // ---------- 👉 Свайпы по заметке ----------
+                    SettingsGroup(
+                        "👉 Свайпы по заметке",
+                        "держ. %.1f с вправо · %.1f с влево · край %d%%".format(
+                            holdDoneSec,
+                            holdDeleteSec,
+                            swipeEdgePct.roundToInt(),
+                        ),
+                        openSwipes,
+                        { openSwipes = !openSwipes },
+                    ) {
+                        // Удержание свайпа: вправо — «выполнено», влево — «удалить». Удаление дольше,
+                        // чтобы не снести заметку случайным движением.
+                        // Шаг полсекунды: range 0..10 и 19 промежуточных точек дают 0.5 с.
+                        SliderRow("Удержание свайпа вправо (выполнено)", holdDoneSec, 0f..10f, 19, "%.1f с".format(holdDoneSec), accent, { holdDoneSec = it }) {
+                            store.setKv(AppSettings.HOLD_DONE_SEC, "%.1f".format(java.util.Locale.US, holdDoneSec))
+                        }
+                        SliderRow("Удержание свайпа влево (удалить)", holdDeleteSec, 0f..10f, 19, "%.1f с".format(holdDeleteSec), accent, { holdDeleteSec = it }) {
+                            store.setKv(AppSettings.HOLD_DELETE_SEC, "%.1f".format(java.util.Locale.US, holdDeleteSec))
+                        }
+                        // Зона свайпа: доля ширины карточки от каждого края. Временная настройка —
+                        // подобрать ширину под палец, потом убрать.
                         SliderRow(
-                            "Время заметки",
-                            recordMaxSec,
-                            10f..120f,
-                            21,
-                            "%d с".format(recordMaxSec.roundToInt()),
+                            "Зона свайпа от края",
+                            swipeEdgePct,
+                            5f..60f,
+                            10,
+                            "%d%%".format(swipeEdgePct.roundToInt()),
                             accent,
-                            { recordMaxSec = it },
+                            { swipeEdgePct = it },
                         ) {
-                            store.setKv("recordMaxSec", recordMaxSec.roundToInt().toString())
+                            store.setKv(AppSettings.SWIPE_EDGE_PCT, swipeEdgePct.roundToInt().toString())
+                            Log.i(TAG, "настройки: зона свайпа %d%%".format(swipeEdgePct.roundToInt()))
                         }
                     }
 
-                    // ---------- 🎙 Звук и распознавание (звук записи и распознавание) ----------
+                    // ---------- 🎙 Параметры распознавания ----------
                     SettingsGroup(
-                        "🎙 Звук и распознавание",
+                        "🎙 Параметры распознавания",
                         "%.0f дБ · %.2f".format(dbWindow, noiseGate),
                         openWave,
                         { openWave = !openWave },
@@ -549,6 +573,98 @@ fun SettingsScreen(
                             store.setKv(AppSettings.FILLER, if (it) "1" else "0")
                             NluOptions.fillerCleanup = it
                         }
+                        Spacer(Modifier.size(8.dp))
+                        SliderRow(
+                            "Время заметки",
+                            recordMaxSec,
+                            10f..120f,
+                            21,
+                            "%d с".format(recordMaxSec.roundToInt()),
+                            accent,
+                            { recordMaxSec = it },
+                        ) {
+                            store.setKv("recordMaxSec", recordMaxSec.roundToInt().toString())
+                        }
+                    }
+
+                    // ---------- 🏷 Категории ----------
+                    SettingsGroup("🏷 Категории", if (voiceCategory) "голосом" else "вручную", openCats, { openCats = !openCats }) {
+                        ToggleRow("Спрашивать категорию после записи", askCategory) {
+                            askCategory = it
+                            AppSettings.setFlag(store, AppSettings.ASK_CATEGORY, it)
+                        }
+                        ToggleRow("Распознавать категории голосом", voiceCategory) {
+                            voiceCategory = it
+                            AppSettings.setFlag(store, AppSettings.VOICE_CATEGORY, it)
+                            NluOptions.voiceCategory = it
+                            Log.i(TAG, "настройки: категория голосом %s".format(if (it) "вкл" else "выкл"))
+                        }
+                    }
+
+                    // ---------- ✨ DeepSeek (#117/#118) ----------
+                    SettingsGroup(
+                        "✨ DeepSeek",
+                        if (dsKey.isBlank()) "ключ не задан" else "ключ задан",
+                        dsOpen,
+                        { dsOpen = !dsOpen },
+                    ) {
+                        Text(
+                            text = "Кнопка ✨ в редакторе просит DeepSeek сократить и причесать заметку. " +
+                                "Запрос короткий: одно сообщение туда, до 1200 токенов ответа.",
+                            color = Design.textSecondary.copy(alpha = 0.75f),
+                            fontSize = Design.textCaption,
+                            lineHeight = 16.sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicTextField(
+                                value = dsDraft,
+                                onValueChange = { dsDraft = it },
+                                singleLine = true,
+                                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textSmall),
+                                visualTransformation =
+                                    if (dsShow) androidx.compose.ui.text.input.VisualTransformation.None
+                                    else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Design.tint(0.06f))
+                                        .border(1.dp, Design.border, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Tile(if (dsShow) "🙈" else "👁", dsShow, accent) { dsShow = !dsShow }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Tile("Сохранить ключ", false, accent, Modifier.weight(1f)) {
+                                dsKey = dsDraft.trim()
+                                // В хранилище Keystore; в SQLite ключа нет намеренно.
+                                ApiKeyStore.save(context, DeepSeek.KEY, dsKey)
+                                store.setKv(DeepSeek.KEY, "")
+                                Haptics.confirm(view)
+                                Ui.toast(context, if (dsKey.isEmpty()) "Ключ очищен" else "Ключ сохранён")
+                            }
+                            Tile("Очистить", false, accent, Modifier.weight(1f)) {
+                                dsDraft = ""
+                                dsKey = ""
+                                ApiKeyStore.clear(context, DeepSeek.KEY)
+                                store.setKv(DeepSeek.KEY, "")
+                                Haptics.tick(view)
+                            }
+                        }
+                        Text(
+                            text = "Ключ берётся на platform.deepseek.com и хранится зашифрованным " +
+                                "в Android Keystore — в базу, бэкап и экспорт он не попадает. " +
+                                "Модель " + DeepSeek.MODEL + " с выключенными размышлениями: " +
+                                "около 0,005 ₽ за заметку. Точную цену каждого запроса показывает " +
+                                "панель ✨, пункты «что изменено» — отдельным запросом.",
+                            color = Design.textSecondary.copy(alpha = 0.55f),
+                            fontSize = Design.textMicro,
+                            lineHeight = 15.sp,
+                        )
                     }
 
                     // ---------- 🧠 Модель распознавания ----------
@@ -692,86 +808,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // ---------- ✨ DeepSeek (#117/#118) ----------
-                    SettingsGroup(
-                        "✨ DeepSeek",
-                        if (dsKey.isBlank()) "ключ не задан" else "ключ задан",
-                        dsOpen,
-                        { dsOpen = !dsOpen },
-                    ) {
-                        Text(
-                            text = "Кнопка ✨ в редакторе просит DeepSeek сократить и причесать заметку. " +
-                                "Запрос короткий: одно сообщение туда, до 1200 токенов ответа.",
-                            color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = Design.textCaption,
-                            lineHeight = 16.sp,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BasicTextField(
-                                value = dsDraft,
-                                onValueChange = { dsDraft = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textSmall),
-                                visualTransformation =
-                                    if (dsShow) androidx.compose.ui.text.input.VisualTransformation.None
-                                    else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Design.tint(0.06f))
-                                        .border(1.dp, Design.border, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                            )
-                            Spacer(Modifier.size(8.dp))
-                            Tile(if (dsShow) "🙈" else "👁", dsShow, accent) { dsShow = !dsShow }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Tile("Сохранить ключ", false, accent, Modifier.weight(1f)) {
-                                dsKey = dsDraft.trim()
-                                // В хранилище Keystore; в SQLite ключа нет намеренно.
-                                ApiKeyStore.save(context, DeepSeek.KEY, dsKey)
-                                store.setKv(DeepSeek.KEY, "")
-                                Haptics.confirm(view)
-                                Ui.toast(context, if (dsKey.isEmpty()) "Ключ очищен" else "Ключ сохранён")
-                            }
-                            Tile("Очистить", false, accent, Modifier.weight(1f)) {
-                                dsDraft = ""
-                                dsKey = ""
-                                ApiKeyStore.clear(context, DeepSeek.KEY)
-                                store.setKv(DeepSeek.KEY, "")
-                                Haptics.tick(view)
-                            }
-                        }
-                        Text(
-                            text = "Ключ берётся на platform.deepseek.com и хранится зашифрованным " +
-                                "в Android Keystore — в базу, бэкап и экспорт он не попадает. " +
-                                "Модель " + DeepSeek.MODEL + " с выключенными размышлениями: " +
-                                "около 0,005 ₽ за заметку. Точную цену каждого запроса показывает " +
-                                "панель ✨, пункты «что изменено» — отдельным запросом.",
-                            color = Design.textSecondary.copy(alpha = 0.55f),
-                            fontSize = Design.textMicro,
-                            lineHeight = 15.sp,
-                        )
-                    }
-
-                    // ---------- 🏷 Категории ----------
-                    SettingsGroup("🏷 Категории", if (voiceCategory) "голосом" else "вручную", openCats, { openCats = !openCats }) {
-                        ToggleRow("Спрашивать категорию после записи", askCategory) {
-                            askCategory = it
-                            AppSettings.setFlag(store, AppSettings.ASK_CATEGORY, it)
-                        }
-                        ToggleRow("Распознавать категории голосом", voiceCategory) {
-                            voiceCategory = it
-                            AppSettings.setFlag(store, AppSettings.VOICE_CATEGORY, it)
-                            NluOptions.voiceCategory = it
-                            Log.i(TAG, "настройки: категория голосом %s".format(if (it) "вкл" else "выкл"))
-                        }
-                    }
-
                     // ---------- ⏰ Время по умолчанию ----------
                     SettingsGroup("⏰ Время по умолчанию", null, openTimes, { openTimes = !openTimes }) {
                         Column(
@@ -838,42 +874,6 @@ fun SettingsScreen(
                             fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
-                    }
-
-                    // ---------- 👉 Свайпы по заметке ----------
-                    SettingsGroup(
-                        "👉 Свайпы по заметке",
-                        "держ. %.1f с вправо · %.1f с влево · край %d%%".format(
-                            holdDoneSec,
-                            holdDeleteSec,
-                            swipeEdgePct.roundToInt(),
-                        ),
-                        openSwipes,
-                        { openSwipes = !openSwipes },
-                    ) {
-                        // Удержание свайпа: вправо — «выполнено», влево — «удалить». Удаление дольше,
-                        // чтобы не снести заметку случайным движением.
-                        // Шаг полсекунды: range 0..10 и 19 промежуточных точек дают 0.5 с.
-                        SliderRow("Удержание свайпа вправо (выполнено)", holdDoneSec, 0f..10f, 19, "%.1f с".format(holdDoneSec), accent, { holdDoneSec = it }) {
-                            store.setKv(AppSettings.HOLD_DONE_SEC, "%.1f".format(java.util.Locale.US, holdDoneSec))
-                        }
-                        SliderRow("Удержание свайпа влево (удалить)", holdDeleteSec, 0f..10f, 19, "%.1f с".format(holdDeleteSec), accent, { holdDeleteSec = it }) {
-                            store.setKv(AppSettings.HOLD_DELETE_SEC, "%.1f".format(java.util.Locale.US, holdDeleteSec))
-                        }
-                        // Зона свайпа: доля ширины карточки от каждого края. Временная настройка —
-                        // подобрать ширину под палец, потом убрать.
-                        SliderRow(
-                            "Зона свайпа от края",
-                            swipeEdgePct,
-                            5f..60f,
-                            10,
-                            "%d%%".format(swipeEdgePct.roundToInt()),
-                            accent,
-                            { swipeEdgePct = it },
-                        ) {
-                            store.setKv(AppSettings.SWIPE_EDGE_PCT, swipeEdgePct.roundToInt().toString())
-                            Log.i(TAG, "настройки: зона свайпа %d%%".format(swipeEdgePct.roundToInt()))
-                        }
                     }
 
                     // ---------- ⏱ Таймеры ----------
@@ -1127,7 +1127,7 @@ fun SettingsScreen(
                     }
 
                     // Разделитель в конце списка: последняя карточка отделена от края листа.
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(40.dp))
                 }
             }
         }

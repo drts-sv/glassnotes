@@ -262,13 +262,25 @@ fun RecordingScreen(
         // несколько тёзок — список на выбор (суженный по имени/отчеству). Слово «позвонить»
         // крепит контакт молча, но только когда он один: при тёзках надо спросить, кому звонить.
         val found = if (contactsOn) Contacts.findMentions(context, parsed.text) else emptyList()
-        val contacts = found.map { NoteContact(it.person.id, it.person.name, it.person.number) }
+        val contacts = found.map {
+            NoteContact(
+                it.person.id,
+                it.person.name,
+                it.person.number,
+                Contacts.fio(context, it.person.id, it.person.name),
+            )
+        }
         // Если для этой фамилии уже выбирали человека — он идёт первым и при «позвонить»
         // крепится молча: второй раз одно и то же спрашивать незачем.
         val rememberedId = found.firstOrNull()?.let { Contacts.remembered(context, it.word) }
         val remembered =
             found.firstOrNull { it.person.id == rememberedId }?.let {
-                NoteContact(it.person.id, it.person.name, it.person.number)
+                NoteContact(
+                    it.person.id,
+                    it.person.name,
+                    it.person.number,
+                    Contacts.fio(context, it.person.id, it.person.name),
+                )
             }
         // #168/#169: контакт подставляется только при явном «позвонить <кому>». Без этого слова
         // заметка сохраняется молча и без контакта — раньше окно выбора всплывало почти всегда,
@@ -857,47 +869,60 @@ fun RecordingScreen(
                     // Фон круга рисуется ЗДЕСЬ, до глифа. Раньше он был .background() на
                     // кликабельном Box и лежал поверх этого Canvas: в M3 непрозрачный
                     // errorContainer полностью скрывал и квадратик, и цифры.
+                    val fillColor =
+                        if (Design.style == "material") {
+                            Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
+                        } else {
+                            Design.stopRed.copy(alpha = 0.15f)
+                        }
+                    val r = size.minDimension / 2f
+                    // «Воздушность»: мягкий ореол вокруг кнопки и заливка, которая чуть тает к краю.
+                    drawCircle(color = fillColor.copy(alpha = 0.16f), radius = r * 1.12f)
                     drawCircle(
-                        color =
-                            if (Design.style == "material") {
-                                Design.m3()?.errorContainer ?: Design.stopRed.copy(alpha = 0.15f)
-                            } else {
-                                Design.stopRed.copy(alpha = 0.15f)
-                            },
-                        radius = size.minDimension / 2f,
+                        brush =
+                            Brush.radialGradient(
+                                colors = listOf(fillColor.copy(alpha = 0.95f), fillColor.copy(alpha = 0.62f)),
+                                center = center,
+                                radius = r,
+                            ),
+                        radius = r,
                     )
 
                     // Прогресс по окружности: сколько осталось до предела записи (он продлевается,
-                    // пока идёт речь). Трек — еле видный, дуга — primary: контраст к errorContainer.
+                    // пока идёт речь). Дуга светится: три слоя — ореол, полутень, ядро.
                     val ringInset = 3.dp.toPx()
                     val ringTopLeft = Offset(ringInset, ringInset)
                     val ringSize = Size(size.width - ringInset * 2f, size.height - ringInset * 2f)
-                    val ringColor =
-                        if (Design.style == "material") {
-                            Design.m3()?.primary ?: accent
-                        } else {
-                            Design.stopRed
-                        }
+                    val ringColor = Design.stopRed
                     drawArc(
-                        color = ringColor.copy(alpha = 0.18f),
+                        color = ringColor.copy(alpha = 0.16f),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
                         topLeft = ringTopLeft,
                         size = ringSize,
-                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
                     )
                     if (recording) {
                         val leftFrac = (1f - seconds / recordMaxSec).coerceIn(0f, 1f)
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * leftFrac,
-                            useCenter = false,
-                            topLeft = ringTopLeft,
-                            size = ringSize,
-                            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
-                        )
+                        val sweep = 360f * leftFrac
+                        val layers =
+                            listOf(
+                                11.dp to 0.14f,
+                                7.dp to 0.30f,
+                                3.5.dp to 1f,
+                            )
+                        for ((w, a) in layers) {
+                            drawArc(
+                                color = ringColor.copy(alpha = a),
+                                startAngle = -90f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = ringTopLeft,
+                                size = ringSize,
+                                style = Stroke(width = w.toPx(), cap = StrokeCap.Round),
+                            )
+                        }
                     }
 
                     // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
@@ -1249,7 +1274,7 @@ private fun AskContactOverlay(
             )
             if (single) {
                 Text(
-                    text = "%s · %s".format(contacts.first().name, contacts.first().number),
+                    text = "%s · %s".format(contacts.first().display, contacts.first().number),
                     color = Design.textSecondary,
                     fontSize = Design.textSmall,
                     modifier = Modifier.padding(top = 2.dp),
@@ -1287,7 +1312,7 @@ private fun AskContactOverlay(
                             Spacer(Modifier.width(9.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = c.name,
+                                    text = c.display,
                                     color = Design.textPrimary,
                                     fontSize = Design.textSmall,
                                     maxLines = 1,

@@ -457,7 +457,7 @@ class MainActivity : ComponentActivity() {
                     "personal",
                     null,
                     false,
-                    p?.let { NoteContact(it.id, it.name, it.number) },
+                    p?.let { NoteContact(it.id, it.name, it.number, Contacts.fio(this, it.id, it.name)) },
                 )
             Log.i(TAG, "contact_demo: заметка #%d, контакт %s".format(id, p?.name ?: "нет"))
         }

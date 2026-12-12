@@ -127,6 +127,49 @@ object Contacts {
     }
 
     /**
+     * ФИО для показа: «Фамилия Имя Отчество» из структурированных полей книги.
+     * DISPLAY_NAME в Android обычно «Имя Фамилия», а владелец просит фамилию первой.
+     * Если структурированных полей нет — возвращаем исходное имя.
+     */
+    fun fio(
+        context: Context,
+        contactId: Long,
+        fallback: String,
+    ): String {
+        if (contactId <= 0L) return fallback
+        fioCache[contactId]?.let { return it }
+        val parts =
+            runCatching {
+                context.contentResolver
+                    .query(
+                        ContactsContract.Data.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME,
+                            ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME,
+                            ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME,
+                        ),
+                        ContactsContract.Data.CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + "=?",
+                        arrayOf(
+                            contactId.toString(),
+                            ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
+                        ),
+                        null,
+                    )?.use { c ->
+                        if (c.moveToFirst()) {
+                            (0..2).mapNotNull { i -> c.getString(i)?.trim()?.takeIf { it.isNotEmpty() } }
+                        } else {
+                            emptyList()
+                        }
+                    } ?: emptyList()
+            }.getOrDefault(emptyList())
+        val result = parts.joinToString(" ").ifEmpty { fallback }
+        fioCache[contactId] = result
+        return result
+    }
+
+    private val fioCache = HashMap<Long, String>()
+
+    /**
      * Найти в тексте упоминание контакта. Возвращает самое длинное совпадение (или null).
      * Оставлено для редактора, где нужен один контакт.
      */
@@ -577,6 +620,7 @@ object Contacts {
                         c.getLong(0),
                         c.getString(1) ?: "",
                         c.getString(2) ?: "",
+                        fio(context, c.getLong(0), c.getString(1) ?: ""),
                     )
                 } else {
                     null

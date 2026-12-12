@@ -1391,7 +1391,7 @@ private fun ContactPickOverlay(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(shown) { person ->
-                        val contact = NoteContact(person.id, person.name, person.number)
+                        val contact = NoteContact(person.id, person.name, person.number, Contacts.fio(context, person.id, person.name))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier =
