@@ -472,9 +472,6 @@ fun SettingsScreen(
                             Design.backdropBlur = blur.roundToInt().dp
                         }
                         }
-                    }
-
-                    // ---------- 🧩 Кнопка записи ----------
                     Column {
                         GroupTitle("🧩 Кнопка записи")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -505,7 +502,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // ---------- 👉 Свайпы по заметке ----------
                     SettingsGroup(
                         "👉 Свайпы по заметке",
                         "держ. %.1f с вправо · %.1f с влево · край %d%%".format(
@@ -539,6 +535,35 @@ fun SettingsScreen(
                             store.setKv(AppSettings.SWIPE_EDGE_PCT, swipeEdgePct.roundToInt().toString())
                             Log.i(TAG, "настройки: зона свайпа %d%%".format(swipeEdgePct.roundToInt()))
                         }
+                    }
+
+                    SettingsGroup(
+                        "⏱ Таймеры",
+                        "сплэш %.1f с · выполн. %s".format(
+                            catSheetSec,
+                            if (doneRetention < 1f) "всегда" else "%d дн".format(doneRetention.roundToInt()),
+                        ),
+                        openTimers,
+                        { openTimers = !openTimers },
+                    ) {
+                        SliderRow("Таймер сплэша категорий", catSheetSec, 0f..15f, 29, "%.1f с".format(catSheetSec), accent, { catSheetSec = it }) {
+                            store.setKv(AppSettings.CAT_SHEET_SEC, "%.1f".format(java.util.Locale.US, catSheetSec))
+                        }
+                        // Автоудаление выполненных (заметка #68): 0 — хранить всегда.
+                        // Чистка идёт при запуске приложения, чтобы не трогать список под пальцем.
+                        SliderRow(
+                            "Хранить выполненные",
+                            doneRetention,
+                            0f..90f,
+                            89,
+                            if (doneRetention < 1f) "всегда" else "%d дн".format(doneRetention.roundToInt()),
+                            accent,
+                            { doneRetention = it },
+                        ) {
+                            store.setKv(AppSettings.DONE_RETENTION_DAYS, doneRetention.roundToInt().toString())
+                            Log.i(TAG, "настройки: хранить выполненные %d дн".format(doneRetention.roundToInt()))
+                        }
+                    }
                     }
 
                     // ---------- 🎙 Параметры распознавания ----------
@@ -585,89 +610,6 @@ fun SettingsScreen(
                         ) {
                             store.setKv("recordMaxSec", recordMaxSec.roundToInt().toString())
                         }
-                    }
-
-                    // ---------- 🏷 Категории ----------
-                    SettingsGroup("🏷 Категории", if (voiceCategory) "голосом" else "вручную", openCats, { openCats = !openCats }) {
-                        ToggleRow("Спрашивать категорию после записи", askCategory) {
-                            askCategory = it
-                            AppSettings.setFlag(store, AppSettings.ASK_CATEGORY, it)
-                        }
-                        ToggleRow("Распознавать категории голосом", voiceCategory) {
-                            voiceCategory = it
-                            AppSettings.setFlag(store, AppSettings.VOICE_CATEGORY, it)
-                            NluOptions.voiceCategory = it
-                            Log.i(TAG, "настройки: категория голосом %s".format(if (it) "вкл" else "выкл"))
-                        }
-                    }
-
-                    // ---------- ✨ DeepSeek (#117/#118) ----------
-                    SettingsGroup(
-                        "✨ DeepSeek",
-                        if (dsKey.isBlank()) "ключ не задан" else "ключ задан",
-                        dsOpen,
-                        { dsOpen = !dsOpen },
-                    ) {
-                        Text(
-                            text = "Кнопка ✨ в редакторе просит DeepSeek сократить и причесать заметку. " +
-                                "Запрос короткий: одно сообщение туда, до 1200 токенов ответа.",
-                            color = Design.textSecondary.copy(alpha = 0.75f),
-                            fontSize = Design.textCaption,
-                            lineHeight = 16.sp,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BasicTextField(
-                                value = dsDraft,
-                                onValueChange = { dsDraft = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textSmall),
-                                visualTransformation =
-                                    if (dsShow) androidx.compose.ui.text.input.VisualTransformation.None
-                                    else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Design.tint(0.06f))
-                                        .border(1.dp, Design.border, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                            )
-                            Spacer(Modifier.size(8.dp))
-                            Tile(if (dsShow) "🙈" else "👁", dsShow, accent) { dsShow = !dsShow }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Tile("Сохранить ключ", false, accent, Modifier.weight(1f)) {
-                                dsKey = dsDraft.trim()
-                                // В хранилище Keystore; в SQLite ключа нет намеренно.
-                                ApiKeyStore.save(context, DeepSeek.KEY, dsKey)
-                                store.setKv(DeepSeek.KEY, "")
-                                Haptics.confirm(view)
-                                Ui.toast(context, if (dsKey.isEmpty()) "Ключ очищен" else "Ключ сохранён")
-                            }
-                            Tile("Очистить", false, accent, Modifier.weight(1f)) {
-                                dsDraft = ""
-                                dsKey = ""
-                                ApiKeyStore.clear(context, DeepSeek.KEY)
-                                store.setKv(DeepSeek.KEY, "")
-                                Haptics.tick(view)
-                            }
-                        }
-                        Text(
-                            text = "Ключ берётся на platform.deepseek.com и хранится зашифрованным " +
-                                "в Android Keystore — в базу, бэкап и экспорт он не попадает. " +
-                                "Модель " + DeepSeek.MODEL + " с выключенными размышлениями: " +
-                                "около 0,005 ₽ за заметку. Точную цену каждого запроса показывает " +
-                                "панель ✨, пункты «что изменено» — отдельным запросом.",
-                            color = Design.textSecondary.copy(alpha = 0.55f),
-                            fontSize = Design.textMicro,
-                            lineHeight = 15.sp,
-                        )
-                    }
-
-                    // ---------- 🧠 Модель распознавания ----------
                     // Вид и управление одинаковы в GlasNote и CallScribe: строка параметров, статус,
                     // одна кнопка действия, три иконки (⟳ перекачать, 📂 папка, 🏠 по умолчанию)
                     // и два переключателя (Wi-Fi, сон). Никаких «сделать общей» — папка одна.
@@ -807,6 +749,87 @@ fun SettingsScreen(
                             Text(text = err, color = Color(0xFFFF6B6B), fontSize = Design.textMicro, lineHeight = 15.sp)
                         }
                     }
+                    }
+
+                    // ---------- 🏷 Категории ----------
+                    SettingsGroup("🏷 Категории", if (voiceCategory) "голосом" else "вручную", openCats, { openCats = !openCats }) {
+                        ToggleRow("Спрашивать категорию после записи", askCategory) {
+                            askCategory = it
+                            AppSettings.setFlag(store, AppSettings.ASK_CATEGORY, it)
+                        }
+                        ToggleRow("Распознавать категории голосом", voiceCategory) {
+                            voiceCategory = it
+                            AppSettings.setFlag(store, AppSettings.VOICE_CATEGORY, it)
+                            NluOptions.voiceCategory = it
+                            Log.i(TAG, "настройки: категория голосом %s".format(if (it) "вкл" else "выкл"))
+                        }
+                    }
+
+                    // ---------- ✨ DeepSeek (#117/#118) ----------
+                    SettingsGroup(
+                        "✨ DeepSeek",
+                        if (dsKey.isBlank()) "ключ не задан" else "ключ задан",
+                        dsOpen,
+                        { dsOpen = !dsOpen },
+                    ) {
+                        Text(
+                            text = "Кнопка ✨ в редакторе просит DeepSeek сократить и причесать заметку. " +
+                                "Запрос короткий: одно сообщение туда, до 1200 токенов ответа.",
+                            color = Design.textSecondary.copy(alpha = 0.75f),
+                            fontSize = Design.textCaption,
+                            lineHeight = 16.sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicTextField(
+                                value = dsDraft,
+                                onValueChange = { dsDraft = it },
+                                singleLine = true,
+                                textStyle = TextStyle(color = Design.textPrimary, fontSize = Design.textSmall),
+                                visualTransformation =
+                                    if (dsShow) androidx.compose.ui.text.input.VisualTransformation.None
+                                    else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Design.tint(0.06f))
+                                        .border(1.dp, Design.border, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Tile(if (dsShow) "🙈" else "👁", dsShow, accent) { dsShow = !dsShow }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Tile("Сохранить ключ", false, accent, Modifier.weight(1f)) {
+                                dsKey = dsDraft.trim()
+                                // В хранилище Keystore; в SQLite ключа нет намеренно.
+                                ApiKeyStore.save(context, DeepSeek.KEY, dsKey)
+                                store.setKv(DeepSeek.KEY, "")
+                                Haptics.confirm(view)
+                                Ui.toast(context, if (dsKey.isEmpty()) "Ключ очищен" else "Ключ сохранён")
+                            }
+                            Tile("Очистить", false, accent, Modifier.weight(1f)) {
+                                dsDraft = ""
+                                dsKey = ""
+                                ApiKeyStore.clear(context, DeepSeek.KEY)
+                                store.setKv(DeepSeek.KEY, "")
+                                Haptics.tick(view)
+                            }
+                        }
+                        Text(
+                            text = "Ключ берётся на platform.deepseek.com и хранится зашифрованным " +
+                                "в Android Keystore — в базу, бэкап и экспорт он не попадает. " +
+                                "Модель " + DeepSeek.MODEL + " с выключенными размышлениями: " +
+                                "около 0,005 ₽ за заметку. Точную цену каждого запроса показывает " +
+                                "панель ✨, пункты «что изменено» — отдельным запросом.",
+                            color = Design.textSecondary.copy(alpha = 0.55f),
+                            fontSize = Design.textMicro,
+                            lineHeight = 15.sp,
+                        )
+                    }
 
                     // ---------- ⏰ Время по умолчанию ----------
                     SettingsGroup("⏰ Время по умолчанию", null, openTimes, { openTimes = !openTimes }) {
@@ -874,35 +897,6 @@ fun SettingsScreen(
                             fontSize = Design.textCaption,
                             lineHeight = 16.sp,
                         )
-                    }
-
-                    // ---------- ⏱ Таймеры ----------
-                    SettingsGroup(
-                        "⏱ Таймеры",
-                        "сплэш %.1f с · выполн. %s".format(
-                            catSheetSec,
-                            if (doneRetention < 1f) "всегда" else "%d дн".format(doneRetention.roundToInt()),
-                        ),
-                        openTimers,
-                        { openTimers = !openTimers },
-                    ) {
-                        SliderRow("Таймер сплэша категорий", catSheetSec, 0f..15f, 29, "%.1f с".format(catSheetSec), accent, { catSheetSec = it }) {
-                            store.setKv(AppSettings.CAT_SHEET_SEC, "%.1f".format(java.util.Locale.US, catSheetSec))
-                        }
-                        // Автоудаление выполненных (заметка #68): 0 — хранить всегда.
-                        // Чистка идёт при запуске приложения, чтобы не трогать список под пальцем.
-                        SliderRow(
-                            "Хранить выполненные",
-                            doneRetention,
-                            0f..90f,
-                            89,
-                            if (doneRetention < 1f) "всегда" else "%d дн".format(doneRetention.roundToInt()),
-                            accent,
-                            { doneRetention = it },
-                        ) {
-                            store.setKv(AppSettings.DONE_RETENTION_DAYS, doneRetention.roundToInt().toString())
-                            Log.i(TAG, "настройки: хранить выполненные %d дн".format(doneRetention.roundToInt()))
-                        }
                     }
 
                     // ---------- 👤 Контакты (#84) ----------

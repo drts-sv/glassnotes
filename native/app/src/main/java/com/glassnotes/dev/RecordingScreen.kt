@@ -876,20 +876,26 @@ fun RecordingScreen(
                             Design.stopRed.copy(alpha = 0.15f)
                         }
                     val r = size.minDimension / 2f
-                    // «Воздушность»: мягкий ореол вокруг кнопки и заливка, которая чуть тает к краю.
-                    drawCircle(color = fillColor.copy(alpha = 0.16f), radius = r * 1.12f)
+                    // «Воздушность»: мягкий ореол вокруг кнопки, полупрозрачная заливка, которая
+                    // тает к краю, и тонкая обводка — кнопка просвечивает фоном, а не выглядит пятном.
+                    drawCircle(color = fillColor.copy(alpha = 0.22f), radius = r * 1.18f)
                     drawCircle(
                         brush =
                             Brush.radialGradient(
-                                colors = listOf(fillColor.copy(alpha = 0.95f), fillColor.copy(alpha = 0.62f)),
+                                colors = listOf(fillColor.copy(alpha = 0.58f), fillColor.copy(alpha = 0.30f)),
                                 center = center,
                                 radius = r,
                             ),
                         radius = r,
                     )
+                    drawCircle(
+                        color = fillColor.copy(alpha = 0.55f),
+                        radius = r,
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
 
                     // Прогресс по окружности: сколько осталось до предела записи (он продлевается,
-                    // пока идёт речь). Дуга светится: три слоя — ореол, полутень, ядро.
+                    // пока идёт речь). Дуга светится: ореол → полутень → ядро → белый блик.
                     val ringInset = 3.dp.toPx()
                     val ringTopLeft = Offset(ringInset, ringInset)
                     val ringSize = Size(size.width - ringInset * 2f, size.height - ringInset * 2f)
@@ -908,9 +914,10 @@ fun RecordingScreen(
                         val sweep = 360f * leftFrac
                         val layers =
                             listOf(
-                                11.dp to 0.14f,
-                                7.dp to 0.30f,
-                                3.5.dp to 1f,
+                                20.dp to 0.10f,
+                                12.dp to 0.22f,
+                                6.dp to 0.45f,
+                                4.dp to 1f,
                             )
                         for ((w, a) in layers) {
                             drawArc(
@@ -923,6 +930,16 @@ fun RecordingScreen(
                                 style = Stroke(width = w.toPx(), cap = StrokeCap.Round),
                             )
                         }
+                        // Блик по центру дуги: тонкая светлая линия — «неон».
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.55f),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = ringTopLeft,
+                            size = ringSize,
+                            style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
                     }
 
                     // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.

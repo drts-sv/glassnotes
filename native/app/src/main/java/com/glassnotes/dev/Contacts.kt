@@ -156,15 +156,35 @@ object Contacts {
                         null,
                     )?.use { c ->
                         if (c.moveToFirst()) {
-                            (0..2).mapNotNull { i -> c.getString(i)?.trim()?.takeIf { it.isNotEmpty() } }
+                            // Берём строго по именам столбцов: порядок проекции провайдер не гарантирует,
+                            // а из-за этого ФИО выходило как «Имя Отчество Фамилия».
+                            fun col(name: String): String? {
+                                val i = c.getColumnIndex(name)
+                                return if (i < 0) null else c.getString(i)?.trim()?.takeIf { it.isNotEmpty() }
+                            }
+                            listOfNotNull(
+                                col(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME),
+                                col(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME),
+                                col(ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME),
+                            )
                         } else {
                             emptyList()
                         }
                     } ?: emptyList()
             }.getOrDefault(emptyList())
-        val result = parts.joinToString(" ").ifEmpty { fallback }
+        val result = parts.joinToString(" ").ifEmpty { bySurname(fallback) }
         fioCache[contactId] = result
         return result
+    }
+
+    /**
+     * Структурированных полей нет — переставляем слова из DISPLAY_NAME: последнее слово считаем
+     * фамилией и ставим первым («Сергей Иванович Хоровец» → «Хоровец Сергей Иванович»).
+     */
+    fun bySurname(name: String): String {
+        val words = name.trim().split(' ').filter { it.isNotEmpty() }
+        if (words.size < 2) return name
+        return (listOf(words.last()) + words.dropLast(1)).joinToString(" ")
     }
 
     private val fioCache = HashMap<Long, String>()

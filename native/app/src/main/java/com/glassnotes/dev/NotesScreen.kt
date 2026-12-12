@@ -1311,7 +1311,7 @@ private fun ContactPickOverlay(
                         Contacts.normalizeText(it.name).contains(q) || it.number.replace(" ", "").contains(q)
                     }
                 }
-            list.sortedBy { it.name }.take(80)
+            list.sortedBy { Contacts.fio(context, it.id, it.name) }.take(80)
         }
     // #142: пикер рисуется отдельным окном. Раньше это был обычный Box в главном окне, а редактор —
     // Dialog (GlassPanel), поэтому из редактора список контактов оказывался ПОД панелью заметки.
@@ -1406,7 +1406,7 @@ private fun ContactPickOverlay(
                             ContactAvatar(contact, 34.dp, accent)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(person.name, color = Design.textPrimary, fontSize = Design.textBody, maxLines = 1)
+                                Text(Contacts.fio(context, person.id, person.name), color = Design.textPrimary, fontSize = Design.textBody, maxLines = 1)
                                 Text(person.number, color = Design.textSecondary, fontSize = Design.textMicro, maxLines = 1)
                             }
                         }
