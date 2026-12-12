@@ -867,6 +867,39 @@ fun RecordingScreen(
                         radius = size.minDimension / 2f,
                     )
 
+                    // Прогресс по окружности: сколько осталось до предела записи (он продлевается,
+                    // пока идёт речь). Трек — еле видный, дуга — primary: контраст к errorContainer.
+                    val ringInset = 3.dp.toPx()
+                    val ringTopLeft = Offset(ringInset, ringInset)
+                    val ringSize = Size(size.width - ringInset * 2f, size.height - ringInset * 2f)
+                    val ringColor =
+                        if (Design.style == "material") {
+                            Design.m3()?.primary ?: accent
+                        } else {
+                            Design.stopRed
+                        }
+                    drawArc(
+                        color = ringColor.copy(alpha = 0.18f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = ringTopLeft,
+                        size = ringSize,
+                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    if (recording) {
+                        val leftFrac = (1f - seconds / recordMaxSec).coerceIn(0f, 1f)
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f * leftFrac,
+                            useCenter = false,
+                            topLeft = ringTopLeft,
+                            size = ringSize,
+                            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+
                     // M3: глиф кнопки лежит на errorContainer — значит onErrorContainer.
                     val glyphColor =
                         if (Design.style == "material") {
