@@ -140,6 +140,52 @@ private fun writeDone(store: NotesStore, keys: Set<String>) {
     store.setKv(SHOPPING_DONE_KV, JSONArray(keys.toList()).toString())
 }
 
+/** День последней автоочистки купленного — чистим один раз за сутки, а не при каждом открытии. */
+internal const val SHOPPING_CLEAN_KV = "shopping_clean_day"
+
+/**
+ * Автоочистка выполненного на следующий день: при первом открытии «Покупок» после смены даты
+ * купленные пункты убираются из собранного списка и из заметок, отметки сбрасываются.
+ * Возвращает, сколько пунктов убрано.
+ */
+internal fun purgeBoughtNextDay(store: NotesStore): Int {
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    if (store.getKv(SHOPPING_CLEAN_KV) == today) return 0
+    val done = readDone(store)
+    var removed = 0
+    if (done.isNotEmpty()) {
+        // 1) Собранный ИИ-список: ключ пункта — «категория|товар».
+        val groups = readAiGroups(store)
+        if (groups.isNotEmpty()) {
+            val kept =
+                groups.mapNotNull { g ->
+                    val items = g.items.filterNot { (g.name + "|" + it.lowercase()) in done }
+                    removed += g.items.size - items.size
+                    if (items.isEmpty()) null else DeepSeek.ShoppingGroup(g.name, items)
+                }
+            writeAiGroups(store, kept)
+        }
+        // 2) Сырые пункты из заметок: ключ — сам товар в нижнем регистре.
+        val separators = charArrayOf(',', ';', '·', '•', '\n', '\r')
+        for ((id, text) in shoppingNotes(store)) {
+            val parts = text.split(*separators)
+            val kept =
+                parts.filterNot { part ->
+                    val piece = part.trim().trim('.', '!', '-', '—')
+                    piece.length >= 2 && piece.lowercase() in done
+                }
+            if (kept.size != parts.size) {
+                removed += parts.size - kept.size
+                val newText = kept.joinToString(", ").trim().trim(',', ' ')
+                if (newText.isBlank()) store.remove(id) else store.setText(id, newText)
+            }
+        }
+        writeDone(store, emptySet())
+    }
+    store.setKv(SHOPPING_CLEAN_KV, today)
+    return removed
+}
+
 /**
  * Ранее собранный ИИ-список: переживает закрытие окна и перезапуск приложения.
  * Хранится как `[{"c":"Молочное","i":["кефир","молоко"]}]`; старый плоский массив строк
@@ -258,6 +304,9 @@ fun ShoppingScreen(
     // Перечитываем заметки при открытии и по кнопке «↻»: пока экран открыт, могли записать новую.
     LaunchedEffect(reload) {
         val loaded = withContext(Dispatchers.IO) {
+            // Автоочистка: купленное, отмеченное вчера, на следующий день уходит из списка.
+            val purged = purgeBoughtNextDay(store)
+            if (purged > 0) Log.i(SHOPPING_TAG, "покупки: автоочистка убрала %d купленных пунктов".format(purged))
             Triple(readShoppingItems(store), readDone(store), readAiGroups(store))
         }
         items = loaded.first

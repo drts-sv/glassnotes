@@ -518,7 +518,7 @@ fun NotesScreen(
                         Spacer(Modifier.width(9.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = c.name,
+                                text = c.display,
                                 color = Design.textPrimary,
                                 fontSize = Design.textSmall,
                                 fontWeight = FontWeight.Medium,
@@ -560,7 +560,7 @@ fun NotesScreen(
                                     .padding(horizontal = 10.dp, vertical = 7.dp),
                         ) {
                             Text(
-                                text = "Контакт откреплён: " + gone.name,
+                                text = "Контакт откреплён: " + gone.display,
                                 color = Design.textSecondary,
                                 fontSize = Design.textCaption,
                                 modifier = Modifier.weight(1f),
